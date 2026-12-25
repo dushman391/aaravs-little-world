@@ -3,19 +3,15 @@ import { Hono } from "hono";
 
 export const app = new Hono<{ Bindings: Env }>();
 
-function hasOptionalBinding(env: Env, key: string): boolean {
-  return Boolean(Reflect.get(env, key));
-}
-
 app.get("/api/health", (c) => {
   const payload: HealthResponse = {
     status: "ok",
     service: "aaravs-little-world",
-    version: c.env.APP_VERSION ?? "0.1.0",
+    version: c.env.APP_VERSION ?? "0.2.0",
     timestamp: new Date().toISOString(),
     bindings: {
       db: Boolean(c.env.DB),
-      contentBucket: hasOptionalBinding(c.env, "CONTENT_BUCKET"),
+      contentBucket: Boolean(c.env.CONTENT_BUCKET),
       configKv: Boolean(c.env.CONFIG_KV),
     },
   };

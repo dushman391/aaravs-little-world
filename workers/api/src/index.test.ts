@@ -4,18 +4,19 @@ import { app } from "./index.ts";
 
 function createTestEnv(overrides?: Partial<Env>): Env {
   return {
-    APP_VERSION: "0.1.0",
+    APP_VERSION: "0.2.0",
     ASSETS: {
       fetch: async () => new Response("asset-ok", { status: 200 }),
     } as unknown as Fetcher,
     DB: {} as unknown as D1Database,
+    CONTENT_BUCKET: {} as unknown as R2Bucket,
     CONFIG_KV: {} as unknown as KVNamespace,
     ...overrides,
   };
 }
 
 describe("workers/api", () => {
-  it("returns healthy JSON payload with Cache-Control: no-store on GET /api/health", async () => {
+  it("returns healthy JSON payload with DB, R2 CONTENT_BUCKET, and KV bindings on GET /api/health", async () => {
     const res = await app.request("/api/health", undefined, createTestEnv());
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
@@ -23,21 +24,22 @@ describe("workers/api", () => {
     const body = (await res.json()) as HealthResponse;
     expect(body.status).toBe("ok");
     expect(body.service).toBe("aaravs-little-world");
-    expect(body.version).toBe("0.1.0");
+    expect(body.version).toBe("0.2.0");
     expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
     expect(body.bindings).toEqual({
       db: true,
-      contentBucket: false,
+      contentBucket: true,
       configKv: true,
     });
   });
 
-  it("reports missing bindings cleanly without throwing", async () => {
+  it("reports missing bindings cleanly in isolated preview environments", async () => {
     const res = await app.request(
       "/api/health",
       undefined,
       createTestEnv({
         DB: undefined as unknown as D1Database,
+        CONTENT_BUCKET: undefined as unknown as R2Bucket,
         CONFIG_KV: undefined as unknown as KVNamespace,
       }),
     );

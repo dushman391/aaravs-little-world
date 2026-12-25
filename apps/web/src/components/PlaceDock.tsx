@@ -1,4 +1,4 @@
-import type { PlaceDefinition, PlaceId } from "@alw/shared";
+import { isPlayablePlace, type PlaceDefinition, type PlaceId } from "@alw/shared";
 import { PlaceIcon } from "./PlaceIcon.tsx";
 
 interface PlaceDockProps {
@@ -15,19 +15,24 @@ export function PlaceDock({
   return (
     <nav className="place-dock" aria-label="World places">
       {places.map((place) => {
+        const playable = isPlayablePlace(place.id);
         const isSelected = place.id === selectedPlaceId;
         return (
           <button
             key={place.id}
             type="button"
-            className={`place-tile${isSelected ? " place-tile--selected" : ""}`}
+            className={`place-tile${playable ? " place-tile--playable" : " place-tile--upcoming"}${isSelected ? " place-tile--selected" : ""}`}
             style={{
               backgroundColor: place.surfaceColor,
-              borderColor: isSelected ? place.accentColor : "rgba(255, 255, 255, 0.9)",
+              borderColor:
+                isSelected || playable
+                  ? place.accentColor
+                  : "rgba(255, 255, 255, 0.9)",
             }}
             aria-label={place.label}
-            aria-pressed={isSelected}
+            aria-pressed={playable ? undefined : isSelected}
             data-place-id={place.id}
+            data-playable={String(playable)}
             onClick={() => onSelectPlace(place.id)}
           >
             <span className="place-tile__icon">

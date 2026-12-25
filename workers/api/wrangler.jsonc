@@ -6,12 +6,11 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": true,
-  // Previews do not inherit production D1/KV bindings, keeping PR previews
-  // isolated from production child data by default (dedicated preview bindings
-  // will be added in P2/P3 when auth and events land).
+  // Previews do not inherit production D1/KV/R2 bindings, keeping PR previews
+  // isolated from production child data and private content packs by default.
   "previews": {
     "vars": {
-      "APP_VERSION": "0.1.0-preview"
+      "APP_VERSION": "0.2.0-preview"
     }
   },
   "assets": {
@@ -21,7 +20,7 @@
     "run_worker_first": ["/api/*"]
   },
   "vars": {
-    "APP_VERSION": "0.1.0"
+    "APP_VERSION": "0.2.0"
   },
   "observability": {
     "enabled": true,
@@ -42,19 +41,16 @@
       "database_id": "7fd7c2dc-f3c8-4cd3-a38f-43e877b9ca02"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "CONTENT_BUCKET",
+      "bucket_name": "aaravs-little-world-content"
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "CONFIG_KV",
       "id": "e4b4f964637146ac9344bdcbb8c12048"
     }
   ]
-  // R2 bucket `aaravs-little-world-content` awaits one-time R2 activation in
-  // the Cloudflare Dashboard (requires payment method on file for the free tier).
-  // Once enabled, uncomment and run `pnpm --filter @alw/api types`:
-  // "r2_buckets": [
-  //   {
-  //     "binding": "CONTENT_BUCKET",
-  //     "bucket_name": "aaravs-little-world-content"
-  //   }
-  // ]
 }
