@@ -210,4 +210,100 @@ describe("AudioSequencer contract (overlap + leak regression suite)", () => {
     });
     expect(mock.handles).toHaveLength(0);
   });
+
+  it("playQueue plays steps strictly sequentially and retires on fresh say()", async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = createControlledDriver();
+      const seq = new AudioSequencer(mock.driver);
+      const stepsSeen: number[] = [];
+
+      const q = seq.playQueue(
+        [
+          { key: "num-1", voiceText: "One", volume: 1 },
+          { key: "unknown" },
+          { key: "color-yellow", voiceText: "yellow", volume: 1 },
+        ],
+        (idx) => stepsSeen.push(idx),
+      );
+
+      expect(stepsSeen).toEqual([0]);
+      expect(mock.handles[0]?.detail).toBe("One");
+
+      // Finish step 0 -> enters unknown 60ms silent step
+      mock.handles[0]?.finish();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(stepsSeen).toEqual([0, 1]);
+
+      // Wait 60ms -> enters step 2
+      vi.advanceTimersByTime(60);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(stepsSeen).toEqual([0, 1, 2]);
+      expect(mock.handles[1]?.detail).toBe("yellow");
+
+      // Fresh say() cuts queue immediately
+      const s = seq.say({ voiceText: "Shh." });
+      expect(mock.handles[1]?.stopped).toBe(true);
+      await q;
+      mock.handles[2]?.finish();
+      await s;
+      expect(mock.getMaxConcurrent()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("playAnimal waits 80ms after name, cuts on tap during name, queues latest-only during animal sound, and stopAll cancels queued", async () => {
+    vi.useFakeTimers();
+    try {
+      const mock = createControlledDriver();
+      const seq = new AudioSequencer(mock.driver);
+
+      // 1. Tap during name replaces it immediately (old animal never plays)
+      const first = seq.playAnimal({ voiceText: "Lion", soundId: "animal-chime" });
+      const second = seq.playAnimal({ voiceText: "Cow", soundId: "animal-chime" });
+      expect(mock.handles[0]?.stopped).toBe(true);
+      await first;
+
+      // Finish Cow name -> wait 80ms -> animal recording plays alone
+      mock.handles[1]?.finish();
+      await Promise.resolve();
+      vi.advanceTimersByTime(79);
+      await Promise.resolve();
+      expect(mock.handles.filter((h) => h.kind === "sound")).toHaveLength(0);
+      vi.advanceTimersByTime(1);
+      await Promise.resolve();
+      expect(mock.handles.filter((h) => h.kind === "sound")).toHaveLength(1);
+
+      // 2. Tap during animal recording queues latest-only behind it (Dog overwritten by Cat)
+      const dog = seq.say({ voiceText: "Dog" });
+      const cat = seq.say({ voiceText: "Cat" });
+      expect(mock.handles).toHaveLength(3); // Lion, Cow, Cow-sound (Dog/Cat NOT started yet)
+
+      mock.handles[2]?.finish();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(mock.handles[3]?.detail).toBe("Cat");
+
+      mock.handles[3]?.finish();
+      await second;
+      await cat;
+      void dog;
+
+      // 3. stopAll() during animal recording clears queued follow-up cold
+      const third = seq.playAnimal({ voiceText: "Duck", soundId: "animal-chime" });
+      mock.handles[4]?.finish();
+      await Promise.resolve();
+      vi.advanceTimersByTime(80);
+      await Promise.resolve();
+      void seq.say({ voiceText: "ShouldNeverPlay" });
+      seq.stopAll();
+      await third;
+      expect(mock.handles.some((h) => h.detail === "ShouldNeverPlay")).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

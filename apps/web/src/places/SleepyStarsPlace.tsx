@@ -1,17 +1,22 @@
 import type { ContentPack } from "@alw/shared";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   SLEEPY_STARS_VOLUME,
   type AudioSequencer,
 } from "../audio/AudioSequencer.ts";
-import { PlaceChrome } from "../components/PlaceChrome.tsx";
 import type { LocalEventBuffer } from "../events/eventBuffer.ts";
+import { MemoryCardArt } from "./MemoryCardArt.tsx";
 
 interface SleepyStarsPlaceProps {
   readonly pack: ContentPack["sleepyStars"];
   readonly audio: AudioSequencer;
   readonly events: LocalEventBuffer;
   readonly onGoHome: () => void;
+  /** Optional timing overrides for deterministic unit tests (defaults match Muse spec verbatim). */
+  readonly starLockMs?: number;
+  readonly dimDelaySoundMs?: number;
+  readonly dimDelayMutedMs?: number;
+  readonly resetAfterDimMs?: number;
 }
 
 const COUNT_WORDS = [
@@ -27,25 +32,61 @@ const COUNT_WORDS = [
   "Ten",
 ] as const;
 
+/**
+ * Faithful port of the Muse Sleepy Stars scene (docs/port-specs/sleepy-stars.md):
+ * - Deep-blue night sky, hills SVG, slow drifting clouds (95s), plane (80s, -34s), breathing moon (7s)
+ * - 10 dim twinkling stars (5.5s, delay i*0.7s) with slow 1.4s bloom + 1s badge fade
+ * - Sleeping owl, bear, cat with floating "z z" (4.5s)
+ * - Full volume (1.0) voice-only counting (no ambient tones/pads)
+ * - At 10: goodnight queue -> 9500ms (sound) / 3200ms (muted) -> slow dim -> 2600ms reset
+ */
 export function SleepyStarsPlace({
   pack,
   audio,
   events,
   onGoHome,
+  starLockMs = 950,
+  dimDelaySoundMs = 9500,
+  dimDelayMutedMs = 3200,
+  resetAfterDimMs = 2600,
 }: SleepyStarsPlaceProps) {
-  // Map of star.index -> spoken order number (1..10) when tucked to sleep
-  const [asleepOrder, setAsleepOrder] = useState<Readonly<Record<number, number>>>(
-    {},
-  );
+  const [litOrder, setLitOrder] = useState<Readonly<Record<number, number>>>({});
+  const [dimming, setDimming] = useState(false);
   const [muted, setMuted] = useState<boolean>(() => audio.isMuted());
-  const openedAtRef = useRef<number>(Date.now());
 
-  const asleepCount = Object.keys(asleepOrder).length;
-  const allAsleep = asleepCount === pack.stars.length;
+  const openedAtRef = useRef<number>(Date.now());
+  const lockedRef = useRef(false);
+  const lockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const countRef = useRef(0);
+
+  const litCount = Object.keys(litOrder).length;
+  const completed = litCount >= pack.stars.length;
+
+  const clearTimers = useCallback(() => {
+    if (lockTimerRef.current !== null) {
+      clearTimeout(lockTimerRef.current);
+      lockTimerRef.current = null;
+    }
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
+    }
+  }, []);
+
+  const resetSky = useCallback(() => {
+    clearTimers();
+    countRef.current = 0;
+    lockedRef.current = false;
+    setDimming(false);
+    setLitOrder({});
+  }, [clearTimers]);
 
   useEffect(() => {
     const startTs = Date.now();
     openedAtRef.current = startTs;
+    document.body.classList.add("sleepy-open");
+
     events.record({
       type: "place_open",
       placeId: "sleepy-stars",
@@ -54,6 +95,9 @@ export function SleepyStarsPlace({
     });
 
     return () => {
+      document.body.classList.remove("sleepy-open");
+      clearTimers();
+      lockedRef.current = false;
       audio.stopAll();
       events.record({
         type: "place_close",
@@ -62,7 +106,7 @@ export function SleepyStarsPlace({
         durationMs: Math.max(0, Date.now() - openedAtRef.current),
       });
     };
-  }, [audio, events]);
+  }, [audio, clearTimers, events]);
 
   const handleToggleMute = () => {
     const next = !muted;
@@ -71,14 +115,14 @@ export function SleepyStarsPlace({
   };
 
   const handleStarTap = (starIndex: number, colorName: string) => {
-    if (asleepOrder[starIndex] !== undefined) {
+    if (lockedRef.current || litOrder[starIndex] !== undefined) {
       return;
     }
 
-    const nextNumber = asleepCount + 1;
-    const countWord = COUNT_WORDS[nextNumber - 1] ?? String(nextNumber);
-    const nextOrder = { ...asleepOrder, [starIndex]: nextNumber };
-    setAsleepOrder(nextOrder);
+    lockedRef.current = true;
+    const nextCount = countRef.current + 1;
+    countRef.current = nextCount;
+    setLitOrder((prev) => ({ ...prev, [starIndex]: nextCount }));
 
     events.record({
       type: "attempt",
@@ -91,238 +135,280 @@ export function SleepyStarsPlace({
       skillId: "colors.naming",
     });
 
-    if (nextNumber === pack.stars.length) {
-      void audio.playSequence({
-        voiceText: `${countWord}. ${colorName} star. ${pack.goodnightCue.voiceText}`,
-        soundId: pack.goodnightCue.soundId,
-        volume: SLEEPY_STARS_VOLUME,
-      });
+    const countWord = COUNT_WORDS[nextCount - 1] ?? String(nextCount);
+    if (nextCount >= pack.stars.length) {
+      // Voice only — softTone() explicitly removed in Muse spec
+      void audio.playQueue([
+        { key: "num-10", voiceText: countWord, volume: SLEEPY_STARS_VOLUME },
+        {
+          key: `color-${colorName}`,
+          voiceText: colorName,
+          volume: SLEEPY_STARS_VOLUME,
+        },
+        {
+          key: "sleep-goodnight",
+          voiceText: pack.goodnightCue.voiceText,
+          ...(pack.goodnightCue.voiceClipUrl !== undefined
+            ? { voiceClipUrl: pack.goodnightCue.voiceClipUrl }
+            : {}),
+          volume: SLEEPY_STARS_VOLUME,
+        },
+      ]);
+
+      const waitMs = audio.isMuted() ? dimDelayMutedMs : dimDelaySoundMs;
+      resetTimerRef.current = setTimeout(() => {
+        setDimming(true);
+        resetTimerRef.current = setTimeout(() => {
+          resetSky();
+        }, resetAfterDimMs);
+      }, waitMs);
     } else {
-      void audio.playSequence({
-        voiceText: `${countWord}. ${colorName} star.`,
-        soundId: "twinkle",
-        volume: SLEEPY_STARS_VOLUME,
-      });
+      void audio.playQueue([
+        {
+          key: `num-${nextCount}`,
+          voiceText: countWord,
+          volume: SLEEPY_STARS_VOLUME,
+        },
+        {
+          key: `color-${colorName}`,
+          voiceText: colorName,
+          volume: SLEEPY_STARS_VOLUME,
+        },
+      ]);
+
+      lockTimerRef.current = setTimeout(() => {
+        lockedRef.current = false;
+        lockTimerRef.current = null;
+      }, starLockMs);
     }
   };
 
-  const handleResetSky = () => {
-    audio.stopAll();
-    setAsleepOrder({});
+  const handleMoonTap = () => {
+    void audio.say({
+      voiceText: pack.goodnightCue.voiceText,
+      ...(pack.goodnightCue.voiceClipUrl !== undefined
+        ? { voiceClipUrl: pack.goodnightCue.voiceClipUrl }
+        : {}),
+      volume: SLEEPY_STARS_VOLUME,
+    });
+  };
+
+  const handleShhTap = () => {
+    void audio.say({
+      voiceText: "Shh.",
+      volume: SLEEPY_STARS_VOLUME,
+    });
+  };
+
+  const handleFriendTap = (friend: "owl" | "bear" | "cat") => {
+    void audio.playQueue([
+      {
+        key: friend,
+        voiceText: friend,
+        volume: SLEEPY_STARS_VOLUME,
+      },
+      {
+        key: "sleep-shh",
+        voiceText: "Shh.",
+        volume: SLEEPY_STARS_VOLUME,
+      },
+    ]);
   };
 
   const handleLeave = () => {
+    document.body.classList.remove("sleepy-open");
+    clearTimers();
     audio.stopAll();
     onGoHome();
   };
 
-  const skyDimOpacity = 0.08 + (asleepCount / pack.stars.length) * 0.42;
-
   return (
     <main
-      className={`place-screen sleepy-sky${allAsleep ? " sleepy-sky--goodnight" : ""}`}
+      className={`scene sleepy${dimming ? " dimming" : ""}`}
+      id="sleepyScene"
       data-place-screen="sleepy-stars"
-      data-asleep-count={asleepCount}
-      data-completed={String(allAsleep)}
+      data-asleep-count={litCount}
+      data-dimming={String(dimming)}
+      data-completed={String(completed)}
       aria-label="Sleepy Stars"
     >
-      <div
-        className="sleepy-sky__veil"
-        style={{ opacity: skyDimOpacity }}
+      <button
+        type="button"
+        className="floating-home floating-home--dark"
+        aria-label="Home"
+        data-testid="place-home-button"
+        onClick={handleLeave}
+      >
+        <svg viewBox="0 0 32 32" className="floating-home__icon" aria-hidden="true">
+          <path
+            d="M5 15.5L16 6l11 9.5v10a2 2 0 0 1-2 2h-6v-7h-6v7H7a2 2 0 0 1-2-2v-10z"
+            fill="currentColor"
+          />
+        </svg>
+        <span>Home</span>
+      </button>
+
+      <button
+        type="button"
+        className="floating-sleepy-mute"
+        aria-label={muted ? "Unmute sound" : "Mute sound"}
+        aria-pressed={muted}
+        data-testid="sleepy-mute-toggle"
+        onClick={handleToggleMute}
+      >
+        {muted ? "Muted" : "Voice"}
+      </button>
+
+      <div className="sleepy-dots" id="sleepyDots" data-testid="sleepy-dots" aria-hidden="true">
+        {pack.stars.map((star, idx) => (
+          <span
+            key={star.index}
+            className={idx < litCount ? "on" : undefined}
+            data-testid={`sleepy-dot-${idx + 1}`}
+          />
+        ))}
+      </div>
+
+      <button
+        type="button"
+        className="sleepy-cloud"
+        style={{ top: "9%", left: "7%", width: "104px", height: "104px" }}
+        data-sleepy-cloud="1"
+        aria-label="Sleepy cloud"
+        onClick={handleShhTap}
+      >
+        <MemoryCardArt artKey="cloud" />
+      </button>
+
+      <button
+        type="button"
+        className="sleepy-cloud"
+        style={{
+          top: "63%",
+          left: "21%",
+          width: "82px",
+          height: "82px",
+          animationDelay: "-40s",
+        }}
+        data-sleepy-cloud="2"
+        aria-label="Sleepy cloud"
+        onClick={handleShhTap}
+      >
+        <MemoryCardArt artKey="cloud" />
+      </button>
+
+      <button
+        type="button"
+        className="sleepy-plane"
+        id="sleepyPlane"
+        data-testid="sleepy-plane"
+        aria-label="Sleepy airplane"
+        onClick={handleShhTap}
+      >
+        <MemoryCardArt artKey="airplane" />
+      </button>
+
+      <button
+        type="button"
+        className="sleepy-moon"
+        id="sleepyMoon"
+        data-testid="sleepy-moon"
+        aria-label="Goodnight moon"
+        onClick={handleMoonTap}
+      >
+        <MemoryCardArt artKey="moon" />
+      </button>
+
+      <svg
+        className="sleepy-hills"
+        viewBox="0 0 1000 190"
+        preserveAspectRatio="none"
         aria-hidden="true"
-      />
+      >
+        <path
+          d="M0,80 Q260,10 540,62 T1000,48 L1000,190 L0,190 Z"
+          fill="#1B2A4A"
+        />
+        <path
+          d="M0,128 Q320,66 640,108 T1000,100 L1000,190 L0,190 Z"
+          fill="#141F3A"
+        />
+      </svg>
 
-      <PlaceChrome
-        title="Sleepy Stars"
-        dark
-        onGoHome={handleLeave}
-        rightControls={
-          <div className="sleepy-controls">
-            <span className="sleepy-counter" aria-live="polite">
-              {asleepCount} / {pack.stars.length}
-            </span>
-            <button
-              type="button"
-              className="place-pill place-pill--dark"
-              aria-label={muted ? "Unmute sound" : "Mute sound"}
-              aria-pressed={muted}
-              data-testid="sleepy-mute-toggle"
-              onClick={handleToggleMute}
-            >
-              {muted ? "Muted" : "Soft Voice"}
-            </button>
-          </div>
-        }
-      />
-
-      <section className="sleepy-stage" aria-label="Night sky">
-        {/* Smiling Crescent Moon — taps reset when all stars are asleep */}
-        <button
-          type="button"
-          className={`sleepy-moon${allAsleep ? " sleepy-moon--awake" : ""}`}
-          aria-label={allAsleep ? "Goodnight moon — tap to wake stars" : "Moon"}
-          data-testid="sleepy-moon"
-          onClick={allAsleep ? handleResetSky : undefined}
-        >
-          <svg viewBox="0 0 96 96" className="sleepy-moon__svg" aria-hidden="true">
-            <path
-              d="M58 14a32 32 0 1 0 22 56 26 26 0 1 1-22-56z"
-              fill={allAsleep ? "#FFE699" : "#E9D8A6"}
-            />
-            {allAsleep ? (
-              <>
-                <path
-                  d="M36 46q4 4 8 0"
-                  fill="none"
-                  stroke="#3B4268"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M36 58q8 6 16 0"
-                  fill="none"
-                  stroke="#3B4268"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-              </>
-            ) : null}
-          </svg>
-          {allAsleep ? (
-            <span className="sleepy-moon__caption">Goodnight</span>
-          ) : null}
-        </button>
-
-        {/* 10 Tap-to-Sleep Stars */}
-        {pack.stars.map((star) => {
-          const orderNum = asleepOrder[star.index];
-          const isAsleep = orderNum !== undefined;
+      <div id="sleepyStars">
+        {pack.stars.map((star, idx) => {
+          const orderNum = litOrder[star.index];
+          const isLit = orderNum !== undefined;
+          const delay = `${idx * 0.7}s`;
           return (
             <button
               key={star.index}
               type="button"
-              className={`sleepy-star${isAsleep ? " sleepy-star--asleep" : ""}`}
+              className={`sleepy-star${isLit ? " lit" : ""}`}
               style={{
                 left: `${star.xPercent}%`,
                 top: `${star.yPercent}%`,
-                filter: isAsleep
-                  ? "brightness(0.55)"
-                  : `drop-shadow(0 0 14px ${star.glow})`,
+                animationDelay: delay,
               }}
-              aria-label={
-                isAsleep
-                  ? `${star.colorName} star ${orderNum} asleep`
-                  : `Tap ${star.colorName} star`
-              }
-              aria-pressed={isAsleep}
+              aria-label={isLit ? `${star.colorName} star ${orderNum}` : "Sleepy star"}
+              aria-pressed={isLit}
               data-testid={`sleepy-star-${star.index}`}
-              data-asleep={String(isAsleep)}
+              data-asleep={String(isLit)}
               onClick={() => handleStarTap(star.index, star.colorName)}
             >
-              <svg viewBox="0 0 72 72" className="sleepy-star__svg" aria-hidden="true">
+              <svg
+                viewBox="0 0 100 100"
+                style={{ animationDelay: delay }}
+                aria-hidden="true"
+              >
                 <path
-                  d="M36 6l8.6 18.2L65 27l-14.8 14L53.8 61 36 51.3 18.2 61l3.6-20L7 27l20.4-2.8z"
+                  d="M50 8l11 25 27 3-20 18 6 27-24-14-24 14 6-27L12 36l27-3z"
                   fill={star.fill}
                 />
-                {isAsleep ? (
-                  <>
-                    <path
-                      d="M27 36q3 3 6 0M39 36q3 3 6 0"
-                      fill="none"
-                      stroke="#2B3252"
-                      strokeWidth="2.6"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M33 43q3 2 6 0"
-                      fill="none"
-                      stroke="#2B3252"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                    />
-                  </>
-                ) : (
-                  <>
-                    <circle cx="30" cy="35" r="2.6" fill="#2B3252" />
-                    <circle cx="42" cy="35" r="2.6" fill="#2B3252" />
-                    <path
-                      d="M32 42q4 3 8 0"
-                      fill="none"
-                      stroke="#2B3252"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                  </>
-                )}
               </svg>
-              {isAsleep ? (
-                <span className="sleepy-star__badge">{orderNum}</span>
-              ) : null}
+              <span className="sleepy-badge" data-testid={`sleepy-badge-${star.index}`}>
+                {isLit ? orderNum : ""}
+              </span>
             </button>
           );
         })}
+      </div>
 
-        {/* Cozy bottom hills with sleeping Owl, Bear, and Cat */}
-        <svg
-          viewBox="0 0 1024 220"
-          className="sleepy-animals"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 130 Q260 55 540 120 T1024 105 L1024 220 L0 220 Z"
-            fill="#142342"
-          />
-          <path
-            d="M0 160 Q320 110 680 155 T1024 140 L1024 220 L0 220 Z"
-            fill="#0D1933"
-          />
+      <button
+        type="button"
+        className="sleepy-friend"
+        style={{ left: "7%" }}
+        data-sleepy-friend="owl"
+        aria-label="Sleepy owl"
+        onClick={() => handleFriendTap("owl")}
+      >
+        <MemoryCardArt artKey="owl" />
+        <span className="sleepy-zzz">z z</span>
+      </button>
 
-          {/* Sleeping Owl on left branch */}
-          <g transform="translate(135, 96)">
-            <path d="M-40 62 Q20 48 92 60" stroke="#4A3728" strokeWidth="10" strokeLinecap="round" fill="none" />
-            <ellipse cx="32" cy="34" rx="28" ry="30" fill="#7D6B91" />
-            <ellipse cx="32" cy="40" rx="18" ry="18" fill="#B5A6C9" />
-            <path d="M10 12 L18 22 L6 24 Z M54 12 L46 22 L58 24 Z" fill="#7D6B91" />
-            <path d="M19 30 q5 4 10 0 M35 30 q5 4 10 0" stroke="#1F243B" strokeWidth="2.8" fill="none" strokeLinecap="round" />
-            <path d="M29 36 L35 36 L32 41 Z" fill="#F4A261" />
-          </g>
+      <button
+        type="button"
+        className="sleepy-friend"
+        style={{ left: "45%" }}
+        data-sleepy-friend="bear"
+        aria-label="Sleepy bear"
+        onClick={() => handleFriendTap("bear")}
+      >
+        <MemoryCardArt artKey="bear" />
+        <span className="sleepy-zzz">z z</span>
+      </button>
 
-          {/* Sleeping Bear in center hill */}
-          <g transform="translate(470, 118)">
-            <circle cx="24" cy="18" r="10" fill="#8C5E3C" />
-            <circle cx="72" cy="18" r="10" fill="#8C5E3C" />
-            <ellipse cx="56" cy="52" rx="48" ry="26" fill="#7B5133" />
-            <circle cx="48" cy="34" r="24" fill="#8C5E3C" />
-            <ellipse cx="48" cy="41" rx="11" ry="8" fill="#C9A27E" />
-            <circle cx="48" cy="38" r="3.5" fill="#2B1D14" />
-            <path d="M35 32 q4 4 8 0 M53 32 q4 4 8 0" stroke="#2B1D14" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-          </g>
-
-          {/* Sleeping Cat curled on right hill */}
-          <g transform="translate(805, 128)">
-            <ellipse cx="44" cy="44" rx="36" ry="22" fill="#D98B5F" />
-            <path d="M74 44 Q98 30 88 54" stroke="#D98B5F" strokeWidth="9" strokeLinecap="round" fill="none" />
-            <circle cx="26" cy="34" r="18" fill="#E39B71" />
-            <path d="M12 22 L16 8 L24 19 Z M28 19 L36 8 L40 22 Z" fill="#D98B5F" />
-            <path d="M17 34 q3 3 6 0 M29 34 q3 3 6 0" stroke="#2D1E17" strokeWidth="2.4" fill="none" strokeLinecap="round" />
-            <circle cx="26" cy="39" r="2.2" fill="#F28482" />
-          </g>
-        </svg>
-
-        {allAsleep ? (
-          <div className="sleepy-goodnight-card" data-testid="sleepy-goodnight-banner">
-            <button
-              type="button"
-              className="place-action-button place-action-button--night"
-              data-testid="sleepy-reset-button"
-              onClick={handleResetSky}
-            >
-              Wake Stars Again
-            </button>
-          </div>
-        ) : null}
-      </section>
+      <button
+        type="button"
+        className="sleepy-friend"
+        style={{ right: "7%" }}
+        data-sleepy-friend="cat"
+        aria-label="Sleepy cat"
+        onClick={() => handleFriendTap("cat")}
+      >
+        <MemoryCardArt artKey="cat" />
+        <span className="sleepy-zzz">z z</span>
+      </button>
     </main>
   );
 }
