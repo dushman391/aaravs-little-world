@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Local secrets & env files (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Cloudflare Wrangler state
+.wrangler/
+
+# Private content packs, family media, child data (NEVER commit to this repo)
+content/
+private/
+*.mp3
+*.m4a
+*.wav
+*.ogg
+*.heic
+
+# Test & coverage outputs
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
