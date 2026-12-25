@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "aaravs-little-world",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": true,
+  // Previews do not inherit production D1/KV bindings, keeping PR previews
+  // isolated from production child data by default (dedicated preview bindings
+  // will be added in P2/P3 when auth and events land).
+  "previews": {
+    "vars": {
+      "APP_VERSION": "0.1.0-preview"
+    }
+  },
+  "assets": {
+    "directory": "../../apps/web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "APP_VERSION": "0.1.0"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  },
+  // Provisioned Cloudflare resources per docs/infra.md (non-secret IDs only).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aaravs-little-world",
+      "database_id": "7fd7c2dc-f3c8-4cd3-a38f-43e877b9ca02"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CONFIG_KV",
+      "id": "e4b4f964637146ac9344bdcbb8c12048"
+    }
+  ]
+  // R2 bucket `aaravs-little-world-content` awaits one-time R2 activation in
+  // the Cloudflare Dashboard (requires payment method on file for the free tier).
+  // Once enabled, uncomment and run `pnpm --filter @alw/api types`:
+  // "r2_buckets": [
+  //   {
+  //     "binding": "CONTENT_BUCKET",
+  //     "bucket_name": "aaravs-little-world-content"
+  //   }
+  // ]
+}
