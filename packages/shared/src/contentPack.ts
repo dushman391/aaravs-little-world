@@ -53,13 +53,16 @@ export interface MemoryCardItem {
   readonly artKey: string;
   readonly accentColor: string;
   readonly cue: VoiceAndSoundCue;
+  /** Optional animal recording key/soundId for sequenced name -> 80ms -> real animal audio */
+  readonly animal?: string;
 }
 
 export interface MemoryThemePack {
   readonly id: MemoryThemeId;
   readonly label: string;
+  readonly iconKey?: string;
   readonly accentColor: string;
-  readonly pairs: readonly MemoryCardItem[]; // 6 pairs = 12 cards
+  readonly pairs: readonly MemoryCardItem[]; // pool of items; 6 pairs sampled per round
 }
 
 export interface ContentPack {
