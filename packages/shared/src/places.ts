@@ -97,4 +97,14 @@ export const TOP_10_PLACES: readonly PlaceDefinition[] = [
   },
 ] as const;
 
+export const PLAYABLE_PLACE_IDS: readonly PlaceId[] = [
+  "sleepy-stars",
+  "go-fishing",
+  "memory-match",
+] as const;
+
+export function isPlayablePlace(placeId: string): placeId is PlaceId {
+  return (PLAYABLE_PLACE_IDS as readonly string[]).includes(placeId);
+}
+
 export const APP_NAME = "Aarav's Little World" as const;

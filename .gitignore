@@ -18,8 +18,8 @@ build/
 .wrangler/
 
 # Private content packs, family media, child data (NEVER commit to this repo)
-content/
-private/
+/content/
+/private/
 *.mp3
 *.m4a
 *.wav

@@ -150,6 +150,16 @@ body,
   transform: scale(0.95);
 }
 
+.place-tile--playable {
+  box-shadow:
+    0 12px 28px rgba(28, 61, 90, 0.16),
+    inset 0 -4px 0 rgba(28, 61, 90, 0.08);
+}
+
+.place-tile--upcoming {
+  opacity: 0.86;
+}
+
 .place-tile--selected {
   transform: translateY(-4px) scale(1.03);
   box-shadow:

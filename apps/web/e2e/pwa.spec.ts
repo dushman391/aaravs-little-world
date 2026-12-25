@@ -117,9 +117,9 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
       await expect(page.getByRole("button", { name: label })).toBeVisible();
     }
 
-    // Offline SPA navigation fallback also renders app shell cleanly
+    // Offline SPA navigation fallback also renders app shell & playable place cleanly
     await page.goto("/place/go-fishing", { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("button", { name: "Go Fishing" })).toBeVisible();
+    await expect(page.getByRole("main", { name: "Go Fishing" })).toBeVisible();
 
     await context.setOffline(false);
   });

@@ -1,21 +1,101 @@
-import { APP_NAME, TOP_10_PLACES, type PlaceId } from "@alw/shared";
-import { useEffect, useState } from "react";
+import {
+  APP_NAME,
+  TOP_10_PLACES,
+  isPlayablePlace,
+  type ContentPack,
+  type ContentPackLoader,
+  type PlaceId,
+} from "@alw/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AudioSequencer } from "./audio/AudioSequencer.ts";
+import { audioSequencer as defaultAudioSequencer } from "./audio/browserAudioDriver.ts";
 import { PlaceDock } from "./components/PlaceDock.tsx";
+import {
+  LOCAL_FIXTURE_PACK,
+  localFixturePackLoader,
+} from "./content/fixturePack.ts";
+import {
+  learningEvents as defaultLearningEvents,
+  type LocalEventBuffer,
+} from "./events/eventBuffer.ts";
+import { GoFishingPlace } from "./places/GoFishingPlace.tsx";
+import { MemoryMatchPlace } from "./places/MemoryMatchPlace.tsx";
+import { SleepyStarsPlace } from "./places/SleepyStarsPlace.tsx";
 import {
   registerServiceWorker,
   type ServiceWorkerStatus,
 } from "./pwa/registerServiceWorker.ts";
 import "./App.css";
+import "./places/places.css";
 
 const APP_VERSION =
-  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.1.0";
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.0";
 
-export function App() {
-  const [selectedPlaceId, setSelectedPlaceId] = useState<PlaceId | null>(null);
+function parsePlaceFromPath(pathname: string): PlaceId | null {
+  const match = /^\/place\/([a-z-]+)\/?$/.exec(pathname);
+  const id = match?.[1];
+  if (id && isPlayablePlace(id)) {
+    return id;
+  }
+  return null;
+}
+
+export interface AppProps {
+  readonly audio?: AudioSequencer;
+  readonly events?: LocalEventBuffer;
+  readonly packLoader?: ContentPackLoader;
+}
+
+export function App({
+  audio = defaultAudioSequencer,
+  events = defaultLearningEvents,
+  packLoader = localFixturePackLoader,
+}: AppProps = {}) {
+  const [activePlaceId, setActivePlaceId] = useState<PlaceId | null>(() =>
+    typeof window !== "undefined"
+      ? parsePlaceFromPath(window.location.pathname)
+      : null,
+  );
+  const [selectedPlaceholderId, setSelectedPlaceholderId] =
+    useState<PlaceId | null>(null);
+  const [pack, setPack] = useState<ContentPack>(LOCAL_FIXTURE_PACK);
   const [swStatus, setSwStatus] = useState<ServiceWorkerStatus>({
     registered: false,
     updateWaiting: false,
   });
+
+  const sessionStartRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    let active = true;
+    void packLoader.loadPack().then((loaded) => {
+      if (active) {
+        setPack(loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [packLoader]);
+
+  useEffect(() => {
+    const startTs = Date.now();
+    sessionStartRef.current = startTs;
+    events.record({ type: "session_start", ts: startTs });
+
+    const onPageHide = () => {
+      audio.stopAll();
+      events.record({
+        type: "session_end",
+        durationMs: Math.max(0, Date.now() - sessionStartRef.current),
+      });
+    };
+
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [audio, events]);
 
   useEffect(() => {
     let active = true;
@@ -41,9 +121,75 @@ export function App() {
     };
   }, []);
 
-  const handleSelectPlace = (placeId: PlaceId) => {
-    setSelectedPlaceId((current) => (current === placeId ? null : placeId));
-  };
+  useEffect(() => {
+    const onPopState = () => {
+      audio.stopAll();
+      setActivePlaceId(parsePlaceFromPath(window.location.pathname));
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [audio]);
+
+  const navigateToPlace = useCallback(
+    (placeId: PlaceId) => {
+      if (!isPlayablePlace(placeId)) {
+        setSelectedPlaceholderId((current) =>
+          current === placeId ? null : placeId,
+        );
+        return;
+      }
+
+      audio.stopAll();
+      setSelectedPlaceholderId(null);
+      setActivePlaceId(placeId);
+      const nextUrl = `/place/${placeId}`;
+      if (window.location.pathname !== nextUrl) {
+        window.history.pushState({ placeId }, "", nextUrl);
+      }
+    },
+    [audio],
+  );
+
+  const navigateHome = useCallback(() => {
+    audio.stopAll();
+    setActivePlaceId(null);
+    if (window.location.pathname !== "/") {
+      window.history.pushState({ placeId: null }, "", "/");
+    }
+  }, [audio]);
+
+  if (activePlaceId === "sleepy-stars") {
+    return (
+      <SleepyStarsPlace
+        pack={pack.sleepyStars}
+        audio={audio}
+        events={events}
+        onGoHome={navigateHome}
+      />
+    );
+  }
+
+  if (activePlaceId === "go-fishing") {
+    return (
+      <GoFishingPlace
+        pack={pack.goFishing}
+        audio={audio}
+        events={events}
+        onGoHome={navigateHome}
+      />
+    );
+  }
+
+  if (activePlaceId === "memory-match") {
+    return (
+      <MemoryMatchPlace
+        pack={pack.memoryMatch}
+        audio={audio}
+        events={events}
+        onGoHome={navigateHome}
+      />
+    );
+  }
 
   return (
     <main
@@ -68,8 +214,8 @@ export function App() {
       <section className="world-stage">
         <PlaceDock
           places={TOP_10_PLACES}
-          selectedPlaceId={selectedPlaceId}
-          onSelectPlace={handleSelectPlace}
+          selectedPlaceId={selectedPlaceholderId}
+          onSelectPlace={navigateToPlace}
         />
       </section>
     </main>
