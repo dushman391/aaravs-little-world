@@ -89,8 +89,9 @@ test.describe("Voice pack manifest and fixture fallback E2E", () => {
       });
     });
 
-    await page.route("**/api/voice-pack/object/assets/voice/rhymes.mp3*", async (route) => {
+    await page.route(/\/api\/voice-pack\/object\//, async (route) => {
       const rangeHeader = route.request().headers()["range"];
+      const method = route.request().method();
       if (rangeHeader) {
         const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader);
         if (match) {
@@ -108,7 +109,7 @@ test.describe("Voice pack manifest and fixture fallback E2E", () => {
               "Content-Length": String(chunk.byteLength),
               "Cache-Control": "private, max-age=300",
             },
-            body: chunk,
+            body: method === "HEAD" ? undefined : chunk,
           });
           return;
         }
@@ -121,7 +122,7 @@ test.describe("Voice pack manifest and fixture fallback E2E", () => {
           "Content-Length": String(audioBytes.byteLength),
           "Cache-Control": "private, max-age=300",
         },
-        body: audioBytes,
+        body: method === "HEAD" ? undefined : audioBytes,
       });
     });
 
