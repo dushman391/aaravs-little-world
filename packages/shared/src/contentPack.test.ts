@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   RHYME_NAME_CLIPS,
   RHYME_SPRITE_SEGMENTS,
+  VOICE_PACK_ALLOWED_OBJECT_KEYS,
   VOICE_PACK_OBJECT_KEYS,
+  VOICE_PACK_P1_CLIP_KEYS,
+  validateAudioSpriteSegmentMap,
   validateNurseryRhymesPack,
   validateVoicePackManifest,
 } from "./index.ts";
@@ -83,5 +86,30 @@ describe("Nursery Rhymes content-pack schema & voice manifest", () => {
       nameClips: {},
     });
     expect(missing.ok).toBe(false);
+  });
+
+  it("exports the exact 17 allowlisted R2 voice pack object keys and validates animal clip maps", () => {
+    expect(Object.keys(VOICE_PACK_P1_CLIP_KEYS)).toHaveLength(15);
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toHaveLength(17);
+    expect(new Set(VOICE_PACK_ALLOWED_OBJECT_KEYS).size).toBe(17);
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/rhymes.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/sfx/animals.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/num-1.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/num-10.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/goodnight.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/shh.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/byebye.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/welldone.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/yay.mp3");
+
+    expect(
+      validateAudioSpriteSegmentMap({
+        cow: { start: 0, dur: 1.5 },
+        sheep: { start: 2.1, dur: 1.1 },
+      }),
+    ).toBe(true);
+    expect(validateAudioSpriteSegmentMap({})).toBe(false);
+    expect(validateAudioSpriteSegmentMap({ cow: { start: -1, dur: 1 } })).toBe(false);
+    expect(validateAudioSpriteSegmentMap(["bad"])).toBe(false);
   });
 });

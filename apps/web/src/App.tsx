@@ -12,7 +12,7 @@ import { audioSequencer as defaultAudioSequencer } from "./audio/browserAudioDri
 import { PlaceDock } from "./components/PlaceDock.tsx";
 import {
   LOCAL_FIXTURE_PACK,
-  localFixturePackLoader,
+  createDefaultPackLoader,
 } from "./content/fixturePack.ts";
 import {
   learningEvents as defaultLearningEvents,
@@ -50,10 +50,12 @@ export interface AppProps {
   readonly packLoader?: ContentPackLoader;
 }
 
+const defaultPackLoader = createDefaultPackLoader();
+
 export function App({
   audio = defaultAudioSequencer,
   events = defaultLearningEvents,
-  packLoader = localFixturePackLoader,
+  packLoader = defaultPackLoader,
 }: AppProps = {}) {
   const [activePlaceId, setActivePlaceId] = useState<PlaceId | null>(() =>
     typeof window !== "undefined"

@@ -1,7 +1,10 @@
 import type { HealthResponse } from "@alw/shared";
 import { Hono } from "hono";
+import { registerVoicePackRoutes } from "./voicePack.ts";
 
 export const app = new Hono<{ Bindings: Env }>();
+
+registerVoicePackRoutes(app);
 
 app.get("/api/health", (c) => {
   const payload: HealthResponse = {
