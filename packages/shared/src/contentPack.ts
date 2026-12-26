@@ -152,6 +152,45 @@ export const VOICE_PACK_OBJECT_KEYS = {
   p1ClipsPrefix: "assets/voice/p1/",
 } as const;
 
+export const VOICE_PACK_MANIFEST_PATH = "/api/voice-pack/manifest" as const;
+export const VOICE_PACK_OBJECT_PATH_PREFIX = "/api/voice-pack/object/" as const;
+export const VOICE_PACK_DEVICE_TOKEN_HEADER = "X-ALW-Device-Token" as const;
+
+export const VOICE_PACK_KV_KEYS = {
+  deviceToken: "voice_pack_device_token",
+  signingSecret: "voice_pack_signing_secret",
+  animalClips: "voice_pack_animal_clips",
+} as const;
+
+/**
+ * Canonical R2 object keys for individual P1 place voice clips (15 clips).
+ * Private audio stays in R2 `aaravs-little-world-content` — never in git.
+ */
+export const VOICE_PACK_P1_CLIP_KEYS: Readonly<Record<string, string>> = {
+  "num-1": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-1.mp3`,
+  "num-2": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-2.mp3`,
+  "num-3": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-3.mp3`,
+  "num-4": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-4.mp3`,
+  "num-5": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-5.mp3`,
+  "num-6": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-6.mp3`,
+  "num-7": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-7.mp3`,
+  "num-8": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-8.mp3`,
+  "num-9": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-9.mp3`,
+  "num-10": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-10.mp3`,
+  goodnight: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}goodnight.mp3`,
+  shh: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}shh.mp3`,
+  byebye: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}byebye.mp3`,
+  welldone: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}welldone.mp3`,
+  yay: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}yay.mp3`,
+};
+
+/** Exact allowlist of the 17 private R2 voice pack objects (no bucket listing). */
+export const VOICE_PACK_ALLOWED_OBJECT_KEYS: readonly string[] = [
+  VOICE_PACK_OBJECT_KEYS.rhymesSprite,
+  VOICE_PACK_OBJECT_KEYS.animalsSprite,
+  ...Object.values(VOICE_PACK_P1_CLIP_KEYS),
+];
+
 export const RHYME_SPRITE_SEGMENTS: readonly RhymeSongItem[] = [
   { id: "twinkle", label: "Twinkle, Twinkle, Little Star", start: 0.0, dur: 16.68 },
   { id: "humpty", label: "Humpty Dumpty", start: 17.58, dur: 13.08 },
@@ -255,6 +294,19 @@ function isSafeOptionalUrl(value: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+export function validateAudioSpriteSegmentMap(
+  value: unknown,
+): value is Readonly<Record<string, AudioSpriteSegment>> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (entries.length === 0) {
+    return false;
+  }
+  return entries.every(([, seg]) => isValidSpriteSegment(seg));
 }
 
 export function validateVoicePackManifest(

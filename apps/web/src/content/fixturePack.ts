@@ -2,7 +2,10 @@ import {
   CONTENT_PACK_SCHEMA_VERSION,
   RHYME_NAME_CLIPS,
   RHYME_SPRITE_SEGMENTS,
+  VOICE_PACK_DEVICE_TOKEN_HEADER,
+  VOICE_PACK_MANIFEST_PATH,
   VOICE_PACK_OBJECT_KEYS,
+  VOICE_PACK_P1_CLIP_KEYS,
   validateVoicePackManifest,
   type ContentPack,
   type ContentPackLoader,
@@ -10,27 +13,14 @@ import {
 } from "@alw/shared";
 
 /**
- * Canonical R2 object keys for private voice content packs (Baymax uploads
- * separately to `aaravs-little-world-content`). Zero voice URLs or files live
- * in this repo; CI/preview falls back cleanly when `url` fields are absent.
+ * Canonical R2 object keys for private voice content packs (uploaded separately
+ * to `aaravs-little-world-content`). Zero voice URLs or files live in this repo;
+ * CI/preview falls back cleanly when `url` fields are absent.
  */
-export const P1_VOICE_CLIP_KEYS: Readonly<Record<string, string>> = {
-  "num-1": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-1.mp3`,
-  "num-2": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-2.mp3`,
-  "num-3": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-3.mp3`,
-  "num-4": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-4.mp3`,
-  "num-5": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-5.mp3`,
-  "num-6": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-6.mp3`,
-  "num-7": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-7.mp3`,
-  "num-8": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-8.mp3`,
-  "num-9": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-9.mp3`,
-  "num-10": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-10.mp3`,
-  goodnight: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}goodnight.mp3`,
-  shh: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}shh.mp3`,
-  byebye: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}byebye.mp3`,
-  welldone: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}welldone.mp3`,
-  yay: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}yay.mp3`,
-};
+export const P1_VOICE_CLIP_KEYS: Readonly<Record<string, string>> =
+  VOICE_PACK_P1_CLIP_KEYS;
+
+export const DEVICE_TOKEN_STORAGE_KEY = "alw:device-token";
 
 export const FIXTURE_VOICE_PACK_MANIFEST: VoicePackManifest = {
   rhymesSprite: {
@@ -671,21 +661,65 @@ export function applyVoicePackManifest(
   };
 }
 
+export interface VoiceManifestPackLoaderOptions {
+  /** Shared device token sent on manifest requests until P2 pairing ships. */
+  readonly deviceToken?: string;
+  /** Optional lazy token reader evaluated at load time (e.g. from localStorage). */
+  readonly getDeviceToken?: () => string | undefined;
+  /** Custom header name (defaults to `X-ALW-Device-Token`). */
+  readonly deviceTokenHeader?: string;
+  /**
+   * When true, skip network fetch and return LOCAL_FIXTURE_PACK immediately if
+   * no device token is present (avoids noisy 401s in CI, previews, and fresh browsers).
+   */
+  readonly requireDeviceToken?: boolean;
+}
+
+export function readStoredDeviceToken(
+  storage?: Pick<Storage, "getItem"> | null,
+): string | undefined {
+  try {
+    const store =
+      storage !== undefined
+        ? storage
+        : typeof window !== "undefined"
+          ? window.localStorage
+          : null;
+    const raw = store?.getItem(DEVICE_TOKEN_STORAGE_KEY)?.trim();
+    return raw ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Optional manifest-URL loader used when a signed R2 voice manifest endpoint is
- * configured. Falls back cleanly to LOCAL_FIXTURE_PACK when absent or offline.
+ * configured. Falls back cleanly to LOCAL_FIXTURE_PACK when absent, unconfigured,
+ * unauthorized, or offline.
  */
 export function createVoiceManifestPackLoader(
   manifestUrl?: string,
   fetchImpl: typeof fetch = fetch,
+  options: VoiceManifestPackLoaderOptions = {},
 ): ContentPackLoader {
   return {
     async loadPack(): Promise<ContentPack> {
       if (!manifestUrl) {
         return LOCAL_FIXTURE_PACK;
       }
+      const token = (options.deviceToken ?? options.getDeviceToken?.())?.trim();
+      if (options.requireDeviceToken && !token) {
+        return LOCAL_FIXTURE_PACK;
+      }
       try {
-        const res = await fetchImpl(manifestUrl, { credentials: "same-origin" });
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers[options.deviceTokenHeader ?? VOICE_PACK_DEVICE_TOKEN_HEADER] = token;
+        }
+        const res = await fetchImpl(manifestUrl, {
+          credentials: "same-origin",
+          ...(Object.keys(headers).length > 0 ? { headers } : {}),
+        });
         if (!res.ok) {
           return LOCAL_FIXTURE_PACK;
         }
@@ -696,4 +730,14 @@ export function createVoiceManifestPackLoader(
       }
     },
   };
+}
+
+export function createDefaultPackLoader(
+  fetchImpl: typeof fetch = fetch,
+  storage?: Pick<Storage, "getItem"> | null,
+): ContentPackLoader {
+  return createVoiceManifestPackLoader(VOICE_PACK_MANIFEST_PATH, fetchImpl, {
+    getDeviceToken: () => readStoredDeviceToken(storage),
+    requireDeviceToken: true,
+  });
 }
