@@ -98,6 +98,7 @@ export const TOP_10_PLACES: readonly PlaceDefinition[] = [
 ] as const;
 
 export const PLAYABLE_PLACE_IDS: readonly PlaceId[] = [
+  "nursery-rhymes",
   "sleepy-stars",
   "go-fishing",
   "memory-match",

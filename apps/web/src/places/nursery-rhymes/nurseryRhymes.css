@@ -1,0 +1,179 @@
+/* Verbatim layout CSS from docs/port-specs/nursery-rhymes-part1.md (lines 971-997).
+ * Zero CSS keyframe animations anywhere in the book edition — all motion is JS smoothstep.
+ */
+.rhymes {
+  position: relative;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  background: linear-gradient(180deg, #101d3d 0%, #1d3260 55%, #2c4a72 100%);
+}
+
+.rhyme-stage {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: var(--rhyme-bar-h, 124px);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.rhyme-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(90% 80% at 50% 35%, #35548c, #14264d 75%);
+}
+
+.rhyme-fallback svg {
+  width: min(46vh, 70vw);
+  height: min(46vh, 70vw);
+  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.45));
+}
+
+.jj-book {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  background: #d9edf2;
+}
+
+.jj-book svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rhyme-hotspot {
+  position: absolute;
+  z-index: 6;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 28px;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rhyme-hotspot:focus-visible {
+  outline: 4px solid #ffd93d;
+  outline-offset: -4px;
+}
+
+.rhyme-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--rhyme-bar-h, 124px);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: center;
+  gap: 9px;
+  padding: 10px max(14px, env(safe-area-inset-right, 0px))
+    calc(10px + env(safe-area-inset-bottom, 0px))
+    max(14px, env(safe-area-inset-left, 0px));
+  box-sizing: border-box;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 18, 40, 0),
+    rgba(8, 14, 34, 0.55) 38%,
+    rgba(8, 14, 34, 0.82)
+  );
+  z-index: 8;
+}
+
+.rhyme-btn {
+  width: min(88px, 100%);
+  aspect-ratio: 1;
+  justify-self: center;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.97), rgba(226, 234, 248, 0.92));
+  box-shadow:
+    0 6px 0 rgba(5, 10, 28, 0.45),
+    0 14px 24px rgba(0, 0, 0, 0.28),
+    inset 0 2px 0 #fff;
+  display: grid;
+  place-items: center;
+  transition: transform 0.25s, box-shadow 0.25s, background 0.25s;
+}
+
+.rhyme-btn svg {
+  width: 82%;
+  height: 82%;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 6px rgba(30, 45, 80, 0.28));
+}
+
+.rhyme-btn.playing {
+  background: linear-gradient(160deg, #fff3c4, #ffe29a);
+  box-shadow:
+    0 0 0 5px #f6b93b,
+    0 6px 0 rgba(5, 10, 28, 0.45),
+    0 18px 30px rgba(0, 0, 0, 0.32);
+  transform: translateY(-7px) scale(1.04);
+}
+
+.rhyme-btn:active {
+  transform: scale(0.95);
+}
+
+.rhyme-vol {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(76px + env(safe-area-inset-right, 0px));
+  width: 52px;
+  height: 52px;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+  z-index: 9;
+  box-shadow:
+    0 4px 0 rgba(10, 16, 40, 0.35),
+    0 10px 20px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 900px) {
+  .rhymes {
+    --rhyme-bar-h: 186px;
+  }
+  .rhyme-bar {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 8px;
+  }
+  .rhyme-btn {
+    width: min(78px, 100%);
+    border-radius: 20px;
+  }
+  .rhyme-vol {
+    right: calc(70px + env(safe-area-inset-right, 0px));
+    width: 48px;
+    height: 48px;
+  }
+}
+
+@media (max-height: 520px) {
+  .rhymes {
+    --rhyme-bar-h: 96px;
+  }
+  .rhyme-bar {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .rhyme-btn {
+    width: min(76px, 100%);
+  }
+}

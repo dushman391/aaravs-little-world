@@ -8,7 +8,7 @@ describe("Home screen dock navigation", () => {
     window.history.replaceState({}, "", "/");
   });
 
-  it("renders all 10 proven places from AGENTS.md and marks the 3 P1 places playable", () => {
+  it("renders all 10 proven places from AGENTS.md and marks the 4 playable places", () => {
     render(<App />);
 
     for (const place of TOP_10_PLACES) {
@@ -17,6 +17,10 @@ describe("Home screen dock navigation", () => {
       ).toBeInTheDocument();
     }
 
+    expect(screen.getByRole("button", { name: "Nursery Rhymes" })).toHaveAttribute(
+      "data-playable",
+      "true",
+    );
     expect(screen.getByRole("button", { name: "Sleepy Stars" })).toHaveAttribute(
       "data-playable",
       "true",

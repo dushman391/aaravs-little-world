@@ -1,8 +1,47 @@
 import {
   CONTENT_PACK_SCHEMA_VERSION,
+  RHYME_NAME_CLIPS,
+  RHYME_SPRITE_SEGMENTS,
+  VOICE_PACK_OBJECT_KEYS,
+  validateVoicePackManifest,
   type ContentPack,
   type ContentPackLoader,
+  type VoicePackManifest,
 } from "@alw/shared";
+
+/**
+ * Canonical R2 object keys for private voice content packs (Baymax uploads
+ * separately to `aaravs-little-world-content`). Zero voice URLs or files live
+ * in this repo; CI/preview falls back cleanly when `url` fields are absent.
+ */
+export const P1_VOICE_CLIP_KEYS: Readonly<Record<string, string>> = {
+  "num-1": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-1.mp3`,
+  "num-2": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-2.mp3`,
+  "num-3": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-3.mp3`,
+  "num-4": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-4.mp3`,
+  "num-5": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-5.mp3`,
+  "num-6": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-6.mp3`,
+  "num-7": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-7.mp3`,
+  "num-8": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-8.mp3`,
+  "num-9": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-9.mp3`,
+  "num-10": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-10.mp3`,
+  goodnight: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}goodnight.mp3`,
+  shh: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}shh.mp3`,
+  byebye: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}byebye.mp3`,
+  welldone: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}welldone.mp3`,
+  yay: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}yay.mp3`,
+};
+
+export const FIXTURE_VOICE_PACK_MANIFEST: VoicePackManifest = {
+  rhymesSprite: {
+    objectKey: VOICE_PACK_OBJECT_KEYS.rhymesSprite,
+  },
+  animalsSprite: {
+    objectKey: VOICE_PACK_OBJECT_KEYS.animalsSprite,
+  },
+  p1ClipsPrefix: VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix,
+  p1ClipKeys: P1_VOICE_CLIP_KEYS,
+};
 
 /**
  * Repo-safe local fixture content pack matching the Muse port specs.
@@ -12,8 +51,14 @@ import {
 export const LOCAL_FIXTURE_PACK: ContentPack = {
   schemaVersion: CONTENT_PACK_SCHEMA_VERSION,
   packId: "local-fixture-en",
-  version: "0.3.0",
+  version: "0.4.0",
   locale: "en-US",
+  voicePack: FIXTURE_VOICE_PACK_MANIFEST,
+  nurseryRhymes: {
+    rhymes: RHYME_SPRITE_SEGMENTS,
+    nameClips: RHYME_NAME_CLIPS,
+    voicePack: FIXTURE_VOICE_PACK_MANIFEST,
+  },
   sleepyStars: {
     stars: [
       {
@@ -576,3 +621,79 @@ export const localFixturePackLoader: ContentPackLoader = {
     return LOCAL_FIXTURE_PACK;
   },
 };
+
+/**
+ * Hydrates a base ContentPack with signed R2 voice URLs from a manifest object
+ * (fetched by P2/P3 signed-URL loader), falling back cleanly to fixture mode
+ * whenever the voice manifest is absent or fails validation.
+ */
+export function applyVoicePackManifest(
+  base: ContentPack,
+  manifest: unknown,
+): ContentPack {
+  const result = validateVoicePackManifest(manifest);
+  if (!result.ok) {
+    return base;
+  }
+  const voicePack = manifest as VoicePackManifest;
+  const p1Urls = voicePack.p1ClipUrls;
+  return {
+    ...base,
+    voicePack,
+    nurseryRhymes: {
+      ...base.nurseryRhymes,
+      voicePack,
+    },
+    sleepyStars: {
+      ...base.sleepyStars,
+      goodnightCue: p1Urls?.goodnight
+        ? { ...base.sleepyStars.goodnightCue, voiceClipUrl: p1Urls.goodnight }
+        : base.sleepyStars.goodnightCue,
+    },
+    goFishing: {
+      ...base.goFishing,
+      releaseCue: p1Urls?.byebye
+        ? { ...base.goFishing.releaseCue, voiceClipUrl: p1Urls.byebye }
+        : base.goFishing.releaseCue,
+      bucketFullCue: p1Urls?.welldone
+        ? { ...base.goFishing.bucketFullCue, voiceClipUrl: p1Urls.welldone }
+        : base.goFishing.bucketFullCue,
+    },
+    memoryMatch: {
+      ...base.memoryMatch,
+      matchCue: p1Urls?.yay
+        ? { ...base.memoryMatch.matchCue, voiceClipUrl: p1Urls.yay }
+        : base.memoryMatch.matchCue,
+      completeCue: p1Urls?.welldone
+        ? { ...base.memoryMatch.completeCue, voiceClipUrl: p1Urls.welldone }
+        : base.memoryMatch.completeCue,
+    },
+  };
+}
+
+/**
+ * Optional manifest-URL loader used when a signed R2 voice manifest endpoint is
+ * configured. Falls back cleanly to LOCAL_FIXTURE_PACK when absent or offline.
+ */
+export function createVoiceManifestPackLoader(
+  manifestUrl?: string,
+  fetchImpl: typeof fetch = fetch,
+): ContentPackLoader {
+  return {
+    async loadPack(): Promise<ContentPack> {
+      if (!manifestUrl) {
+        return LOCAL_FIXTURE_PACK;
+      }
+      try {
+        const res = await fetchImpl(manifestUrl, { credentials: "same-origin" });
+        if (!res.ok) {
+          return LOCAL_FIXTURE_PACK;
+        }
+        const manifest = (await res.json()) as unknown;
+        return applyVoicePackManifest(LOCAL_FIXTURE_PACK, manifest);
+      } catch {
+        return LOCAL_FIXTURE_PACK;
+      }
+    },
+  };
+}
