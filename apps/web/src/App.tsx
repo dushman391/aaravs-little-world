@@ -6,7 +6,7 @@ import {
   type ContentPackLoader,
   type PlaceId,
 } from "@alw/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import type { AudioSequencer } from "./audio/AudioSequencer.ts";
 import { audioSequencer as defaultAudioSequencer } from "./audio/browserAudioDriver.ts";
 import { PlaceDock } from "./components/PlaceDock.tsx";
@@ -27,6 +27,10 @@ import {
 } from "./pwa/registerServiceWorker.ts";
 import "./App.css";
 import "./places/places.css";
+
+const NurseryRhymesPlace = lazy(
+  () => import("./places/NurseryRhymesPlace.tsx"),
+);
 
 const APP_VERSION =
   typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.0";
@@ -157,6 +161,19 @@ export function App({
       window.history.pushState({ placeId: null }, "", "/");
     }
   }, [audio]);
+
+  if (activePlaceId === "nursery-rhymes") {
+    return (
+      <Suspense fallback={<main className="rhymes" aria-label="Nursery Rhymes" />}>
+        <NurseryRhymesPlace
+          pack={pack.nurseryRhymes}
+          audio={audio}
+          events={events}
+          onGoHome={navigateHome}
+        />
+      </Suspense>
+    );
+  }
 
   if (activePlaceId === "sleepy-stars") {
     return (

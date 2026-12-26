@@ -7,9 +7,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, "../dist");
 
 const BUDGETS = {
-  jsGzipBytes: 100 * 1024, // 100 KB gzipped JS budget
+  entryJsGzipBytes: 100 * 1024, // 100 KB gzipped initial entry JS budget
+  lazyChunkJsGzipBytes: 50 * 1024, // 50 KB gzipped per lazy-loaded place chunk
   cssGzipBytes: 20 * 1024, // 20 KB gzipped CSS budget
-  totalShellGzipBytes: 200 * 1024, // 200 KB total precached app shell
+  totalShellGzipBytes: 200 * 1024, // 200 KB total precached app shell (incl. lazy chunks)
 };
 
 async function walk(dir) {
@@ -32,17 +33,30 @@ function kb(bytes) {
 
 async function main() {
   const files = await walk(DIST_DIR);
-  let jsGzip = 0;
+  const indexHtml = await readFile(path.join(DIST_DIR, "index.html"), "utf8");
+  const entryAssets = new Set(
+    [...indexHtml.matchAll(/src="\/([^"]+\.js)"/g)].map((m) => m[1]),
+  );
+  entryAssets.add("sw.js");
+
+  let entryJsGzip = 0;
+  let totalJsGzip = 0;
+  const lazyJsChunks = [];
   let cssGzip = 0;
   let totalGzip = 0;
 
   for (const file of files) {
     const data = await readFile(file);
     const gz = gzipSync(data).byteLength;
-    const rel = path.relative(DIST_DIR, file);
+    const rel = path.relative(DIST_DIR, file).split(path.sep).join("/");
     totalGzip += gz;
     if (file.endsWith(".js")) {
-      jsGzip += gz;
+      totalJsGzip += gz;
+      if (entryAssets.has(rel)) {
+        entryJsGzip += gz;
+      } else {
+        lazyJsChunks.push({ rel, gz });
+      }
     } else if (file.endsWith(".css")) {
       cssGzip += gz;
     }
@@ -50,13 +64,22 @@ async function main() {
   }
 
   console.log("\nBundle budget summary:");
-  console.log(`  JS gzip:    ${kb(jsGzip)} / ${kb(BUDGETS.jsGzipBytes)}`);
-  console.log(`  CSS gzip:   ${kb(cssGzip)} / ${kb(BUDGETS.cssGzipBytes)}`);
-  console.log(`  Total gzip: ${kb(totalGzip)} / ${kb(BUDGETS.totalShellGzipBytes)}`);
+  console.log(`  Entry JS gzip: ${kb(entryJsGzip)} / ${kb(BUDGETS.entryJsGzipBytes)}`);
+  for (const chunk of lazyJsChunks) {
+    console.log(`  Lazy JS gzip:  ${kb(chunk.gz)} / ${kb(BUDGETS.lazyChunkJsGzipBytes)} (${chunk.rel})`);
+  }
+  console.log(`  Total JS gzip: ${kb(totalJsGzip)}`);
+  console.log(`  CSS gzip:      ${kb(cssGzip)} / ${kb(BUDGETS.cssGzipBytes)}`);
+  console.log(`  Total gzip:    ${kb(totalGzip)} / ${kb(BUDGETS.totalShellGzipBytes)}`);
 
   const failures = [];
-  if (jsGzip > BUDGETS.jsGzipBytes) {
-    failures.push(`JS gzip (${kb(jsGzip)}) exceeds budget (${kb(BUDGETS.jsGzipBytes)})`);
+  if (entryJsGzip > BUDGETS.entryJsGzipBytes) {
+    failures.push(`Entry JS gzip (${kb(entryJsGzip)}) exceeds budget (${kb(BUDGETS.entryJsGzipBytes)})`);
+  }
+  for (const chunk of lazyJsChunks) {
+    if (chunk.gz > BUDGETS.lazyChunkJsGzipBytes) {
+      failures.push(`Lazy chunk ${chunk.rel} (${kb(chunk.gz)}) exceeds budget (${kb(BUDGETS.lazyChunkJsGzipBytes)})`);
+    }
   }
   if (cssGzip > BUDGETS.cssGzipBytes) {
     failures.push(`CSS gzip (${kb(cssGzip)}) exceeds budget (${kb(BUDGETS.cssGzipBytes)})`);
