@@ -9,6 +9,183 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     await mkdir(SNAPSHOT_DIR, { recursive: true });
   });
 
+  test("Home world: captures iPad landscape and phone snapshots, verifies organic non-overlapping layout and calm idle motion", async ({
+    browser,
+    page,
+  }, testInfo) => {
+    const consoleErrors: string[] = [];
+    const externalRequests: string[] = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("request", (req) => {
+      const url = new URL(req.url());
+      if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
+        externalRequests.push(req.url());
+      }
+    });
+
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/");
+    await expect(
+      page.getByRole("main", { name: "Aarav's Little World" }),
+    ).toBeVisible();
+    await page.waitForTimeout(350);
+
+    const layoutCheck = await page.evaluate(() => {
+      const buttons = Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".place-tile"),
+      );
+      const boxes = buttons.map((b) => {
+        const r = b.getBoundingClientRect();
+        return {
+          id: b.dataset.placeId ?? "",
+          left: r.left,
+          right: r.right,
+          top: r.top,
+          bottom: r.bottom,
+          cx: (r.left + r.right) / 2,
+          cy: (r.top + r.bottom) / 2,
+          w: r.width,
+          h: r.height,
+        };
+      });
+
+      const overlaps: string[] = [];
+      for (let i = 0; i < boxes.length; i += 1) {
+        for (let j = i + 1; j < boxes.length; j += 1) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          if (
+            a.left < b.right &&
+            a.right > b.left &&
+            a.top < b.bottom &&
+            a.bottom > b.top
+          ) {
+            overlaps.push(`${a.id}<->${b.id}`);
+          }
+        }
+      }
+
+      const distinctRows = new Set(boxes.map((b) => Math.round(b.cy / 40)));
+      const objectEl = document.querySelector(".place-tile__object") as HTMLElement;
+
+      return {
+        count: boxes.length,
+        overlaps,
+        distinctRows: distinctRows.size,
+        minWidth: Math.min(...boxes.map((b) => b.w)),
+        minHeight: Math.min(...boxes.map((b) => b.h)),
+        outOfBounds: boxes.filter(
+          (b) =>
+            b.left < 0 ||
+            b.top < 0 ||
+            b.right > window.innerWidth ||
+            b.bottom > window.innerHeight,
+        ).length,
+        scrollX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        scrollY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        idleAnim: getComputedStyle(objectEl).animationName,
+        audioCount: document.querySelectorAll("audio").length,
+      };
+    });
+
+    expect(layoutCheck.count).toBe(10);
+    expect(layoutCheck.overlaps).toEqual([]);
+    expect(layoutCheck.distinctRows).toBeGreaterThanOrEqual(3);
+    expect(layoutCheck.minWidth).toBeGreaterThanOrEqual(100);
+    expect(layoutCheck.minHeight).toBeGreaterThanOrEqual(96);
+    expect(layoutCheck.outOfBounds).toBe(0);
+    expect(layoutCheck.scrollX).toBeLessThanOrEqual(0);
+    expect(layoutCheck.scrollY).toBeLessThanOrEqual(0);
+    expect(layoutCheck.idleAnim).toBe("hw-bob");
+    expect(layoutCheck.audioCount).toBe(0);
+    expect(externalRequests).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+
+    // Verify all 10 tiles have rock-solid unobstructed tap targets despite idle bob
+    const tiles = page.locator(".place-tile");
+    for (let i = 0; i < 10; i += 1) {
+      await tiles.nth(i).click({ trial: true });
+    }
+
+    const ipadBuffer = await page.screenshot({
+      path: path.join(SNAPSHOT_DIR, "home-ipad-landscape.png"),
+      fullPage: false,
+    });
+    await testInfo.attach("home-ipad-landscape", {
+      body: ipadBuffer,
+      contentType: "image/png",
+    });
+
+    // Phone portrait snapshot (390x844)
+    const portraitCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    try {
+      const portraitPage = await portraitCtx.newPage();
+      await portraitPage.goto("/");
+      await expect(portraitPage.locator(".place-tile")).toHaveCount(10);
+      await portraitPage.waitForTimeout(250);
+
+      const portraitCheck = await portraitPage.evaluate(() => ({
+        scrollX:
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+        scrollY:
+          document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
+      }));
+      expect(portraitCheck.scrollX).toBeLessThanOrEqual(0);
+      expect(portraitCheck.scrollY).toBeLessThanOrEqual(0);
+
+      const portraitBuffer = await portraitPage.screenshot({
+        path: path.join(SNAPSHOT_DIR, "home-phone-portrait.png"),
+        fullPage: false,
+      });
+      await testInfo.attach("home-phone-portrait", {
+        body: portraitBuffer,
+        contentType: "image/png",
+      });
+    } finally {
+      await portraitCtx.close();
+    }
+
+    // Phone landscape snapshot (844x390)
+    const landscapeCtx = await browser.newContext({
+      viewport: { width: 844, height: 390 },
+    });
+    try {
+      const landscapePage = await landscapeCtx.newPage();
+      await landscapePage.goto("/");
+      await expect(landscapePage.locator(".place-tile")).toHaveCount(10);
+      await landscapePage.waitForTimeout(250);
+
+      const landscapeCheck = await landscapePage.evaluate(() => ({
+        scrollX:
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+        scrollY:
+          document.documentElement.scrollHeight -
+          document.documentElement.clientHeight,
+      }));
+      expect(landscapeCheck.scrollX).toBeLessThanOrEqual(0);
+      expect(landscapeCheck.scrollY).toBeLessThanOrEqual(0);
+
+      const landscapeBuffer = await landscapePage.screenshot({
+        path: path.join(SNAPSHOT_DIR, "home-phone-landscape.png"),
+        fullPage: false,
+      });
+      await testInfo.attach("home-phone-landscape", {
+        body: landscapeBuffer,
+        contentType: "image/png",
+      });
+    } finally {
+      await landscapeCtx.close();
+    }
+  });
+
   test("Go Fishing: captures visual snapshot and matches exact CSS layers, animations, and timing", async ({
     page,
   }, testInfo) => {

@@ -10,6 +10,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import type { AudioSequencer } from "./audio/AudioSequencer.ts";
 import { audioSequencer as defaultAudioSequencer } from "./audio/browserAudioDriver.ts";
 import { PlaceDock } from "./components/PlaceDock.tsx";
+import { WorldBackdrop } from "./components/WorldBackdrop.tsx";
 import {
   LOCAL_FIXTURE_PACK,
   createDefaultPackLoader,
@@ -71,6 +72,7 @@ export function App({
   });
 
   const sessionStartRef = useRef<number>(Date.now());
+  const shellRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -164,6 +166,33 @@ export function App({
     }
   }, [audio]);
 
+  const handlePointerMove = useCallback(
+    (event: React.PointerEvent<HTMLElement>) => {
+      const el = shellRef.current;
+      if (!el || event.pointerType !== "mouse") return;
+      if (
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        return;
+      }
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const px = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+      const py = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+      el.style.setProperty("--px", Math.max(-1, Math.min(1, px)).toFixed(3));
+      el.style.setProperty("--py", Math.max(-1, Math.min(1, py)).toFixed(3));
+    },
+    [],
+  );
+
+  const handlePointerLeave = useCallback(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    el.style.setProperty("--px", "0");
+    el.style.setProperty("--py", "0");
+  }, []);
+
   if (activePlaceId === "nursery-rhymes") {
     return (
       <Suspense fallback={<main className="rhymes" aria-label="Nursery Rhymes" />}>
@@ -212,19 +241,16 @@ export function App({
 
   return (
     <main
+      ref={shellRef}
       className="world-shell"
       data-app-version={APP_VERSION}
       data-sw-registered={String(swStatus.registered)}
       data-sw-update-waiting={String(swStatus.updateWaiting)}
       aria-label={APP_NAME}
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
     >
-      <div className="world-sky" aria-hidden="true">
-        <span className="world-sun" />
-        <span className="world-cloud world-cloud--left" />
-        <span className="world-cloud world-cloud--right" />
-        <span className="world-hill world-hill--back" />
-        <span className="world-hill world-hill--front" />
-      </div>
+      <WorldBackdrop />
 
       <header className="world-header">
         <h1 className="world-title">{APP_NAME}</h1>

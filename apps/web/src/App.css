@@ -12,7 +12,7 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #e8f6ff;
+  background-color: #6bc4f8;
   font-family: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", system-ui, -apple-system, sans-serif;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
@@ -20,164 +20,445 @@ body,
 }
 
 .world-shell {
+  --px: 0;
+  --py: 0;
   position: relative;
   width: 100dvw;
   height: 100dvh;
   display: grid;
   grid-template-rows: auto 1fr;
-  padding:
-    max(16px, env(safe-area-inset-top))
-    max(20px, env(safe-area-inset-right))
-    max(16px, env(safe-area-inset-bottom))
-    max(20px, env(safe-area-inset-left));
-  background: linear-gradient(180deg, #87d1fa 0%, #d4f0ff 56%, #f4fbff 100%);
+  background: linear-gradient(180deg, #4db0f4 0%, #96dbfe 46%, #e8f8ff 72%, #8ed87c 100%);
   overflow: hidden;
 }
 
-.world-sky {
+/* Layered miniature storybook world backdrop */
+.world-backdrop {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
 }
 
-.world-sun {
+.world-svg-defs {
   position: absolute;
-  top: 20px;
-  right: 36px;
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffe484 0%, #ffd166 70%, rgba(255, 209, 102, 0.2) 100%);
-  box-shadow: 0 0 36px rgba(255, 209, 102, 0.65);
+  width: 0;
+  height: 0;
+  pointer-events: none;
 }
 
+.world-layer {
+  position: absolute;
+  inset: -14px -24px;
+  transition: transform 280ms ease-out;
+  will-change: transform;
+}
+
+.world-layer--sky {
+  transform: translate3d(calc(var(--px) * -4px), calc(var(--py) * -3px), 0);
+}
+
+.world-layer--clouds-back {
+  transform: translate3d(calc(var(--px) * -9px), calc(var(--py) * -5px), 0);
+}
+
+.world-layer--clouds-front {
+  transform: translate3d(calc(var(--px) * -17px), calc(var(--py) * -7px), 0);
+}
+
+.world-layer--hills-far {
+  top: auto;
+  bottom: -18px;
+  height: 60%;
+  transform: translate3d(calc(var(--px) * -8px), calc(var(--py) * -3px), 0);
+}
+
+.world-layer--hills-mid {
+  top: auto;
+  bottom: -20px;
+  height: 55%;
+  transform: translate3d(calc(var(--px) * -13px), calc(var(--py) * -5px), 0);
+}
+
+.world-layer--front {
+  top: auto;
+  bottom: -22px;
+  height: 36%;
+  transform: translate3d(calc(var(--px) * -19px), calc(var(--py) * -7px), 0);
+}
+
+.world-land-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Seamless full-bleed twilight glow behind Sleepy Stars (no clipped box edge) */
+.world-twilight {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 48% 48% at 88% 18%,
+    rgba(78, 92, 182, 0.48) 0%,
+    rgba(116, 130, 214, 0.22) 48%,
+    rgba(116, 130, 214, 0) 100%
+  );
+}
+
+.world-star {
+  position: absolute;
+  border-radius: 50%;
+  background: #fff9d6;
+  box-shadow: 0 0 10px rgba(255, 241, 168, 0.92);
+  animation: hw-twinkle 4.4s ease-in-out infinite;
+}
+
+.world-star--1 { top: 9%; right: 7%; width: 7px; height: 7px; animation-delay: 0s; }
+.world-star--2 { top: 18%; right: 21%; width: 5px; height: 5px; animation-delay: -1.4s; }
+.world-star--3 { top: 7%; right: 26%; width: 6px; height: 6px; animation-delay: -2.6s; }
+.world-star--4 { top: 28%; right: 6%; width: 4.5px; height: 4.5px; animation-delay: -3.3s; }
+.world-star--5 { top: 12%; right: 14%; width: 4px; height: 4px; animation-delay: -0.9s; }
+
+/* Radiant glowing sun */
+.world-sun-wrap {
+  position: absolute;
+  top: 8.5%;
+  left: 50%;
+  width: 112px;
+  height: 112px;
+  transform: translateX(-50%);
+}
+
+.world-sun-rays {
+  position: absolute;
+  inset: -44px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 238, 150, 0.28) 0deg 14deg,
+    rgba(255, 238, 150, 0) 14deg 30deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 32%, transparent 70%);
+  mask-image: radial-gradient(circle, #000 32%, transparent 70%);
+  animation: hw-spin-slow 72s linear infinite;
+}
+
+.world-sun-core {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #fffbe0 0%, #ffe066 56%, #f8b32b 100%);
+  box-shadow:
+    0 0 38px rgba(255, 224, 102, 0.8),
+    0 0 80px rgba(255, 224, 102, 0.45);
+  animation: hw-sun-glow 5.5s ease-in-out infinite;
+}
+
+/* Drifting fluffy 3D clouds */
 .world-cloud {
   position: absolute;
-  height: 36px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.78);
+  filter: drop-shadow(0 8px 10px rgba(30, 88, 138, 0.1));
 }
 
-.world-cloud--left {
-  top: 30px;
-  left: 8%;
-  width: 112px;
+.world-cloud--b1 {
+  top: 11%;
+  left: 24%;
+  width: clamp(88px, 11.5vw, 150px);
+  animation: hw-drift 18s ease-in-out infinite;
 }
 
-.world-cloud--right {
-  top: 52px;
-  right: 22%;
-  width: 88px;
+.world-cloud--b2 {
+  top: 22%;
+  right: 24%;
+  width: clamp(76px, 9.5vw, 126px);
+  animation: hw-drift 22s ease-in-out -7s infinite reverse;
 }
 
-.world-hill {
+.world-cloud--f1 {
+  top: 15%;
+  left: 2%;
+  width: clamp(106px, 14vw, 178px);
+  animation: hw-drift 15s ease-in-out -4s infinite;
+}
+
+.world-cloud--f2 {
+  top: 31%;
+  left: 43%;
+  width: clamp(84px, 10.5vw, 136px);
+  animation: hw-drift 19s ease-in-out -10s infinite reverse;
+}
+
+/* Unstretched rounded 3D hilltop trees & shrubs */
+.world-tree {
   position: absolute;
-  left: -10%;
-  right: -10%;
-  border-radius: 50% 50% 0 0;
+  width: 44px;
+  height: 58px;
 }
 
-.world-hill--back {
-  bottom: -16%;
-  height: 36%;
-  background: #8fd9a8;
+.world-tree::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 10px;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #a86c41 0%, #7d4c2a 100%);
+  box-shadow: 0 3px 6px rgba(22, 68, 42, 0.18);
 }
 
-.world-hill--front {
-  bottom: -22%;
-  height: 32%;
-  background: #67c587;
+.world-tree::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #72de7b 0%, #3eaa5e 66%, #2b8347 100%);
+  box-shadow: 0 5px 10px rgba(22, 68, 42, 0.22);
 }
 
+.world-tree--left { left: 7%; top: 17%; }
+.world-tree--right { right: 6%; top: 19%; width: 42px; height: 55px; }
+.world-tree--right::after { width: 42px; height: 42px; }
+
+.world-shrub {
+  position: absolute;
+  width: 34px;
+  height: 24px;
+  border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(circle at 35% 32%, #7ce27e 0%, #44b063 72%, #2f8b4b 100%);
+  box-shadow: 0 4px 8px rgba(22, 68, 42, 0.18);
+}
+
+.world-shrub--1 { left: 38%; top: 19%; }
+.world-shrub--2 { right: 28%; top: 17%; width: 30px; height: 21px; }
+
+/* Lily pads & daisies along the pond & bank */
+.world-lily {
+  position: absolute;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 28deg, transparent 0deg 34deg, #47ba6d 34deg 360deg);
+  box-shadow: 0 3px 0 rgba(16, 102, 148, 0.25);
+}
+
+.world-lily--1 { left: 6%; bottom: 28%; width: 38px; height: 18px; }
+.world-lily--2 { left: 57%; bottom: 32%; width: 32px; height: 15px; transform: scaleX(-1); }
+
+.world-lily--2::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 9px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #fff 0%, #ffc2d4 65%, #f48fb1 100%);
+}
+
+.world-daisy {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffd147 0% 34%, #fffef8 38% 100%);
+  box-shadow: 0 2px 3px rgba(20, 62, 34, 0.22);
+}
+
+.world-daisy--1 { left: 68%; bottom: 44%; }
+.world-daisy--2 { left: 72%; bottom: 22%; width: 10px; height: 10px; }
+.world-daisy--3 { right: 11%; bottom: 36%; }
+.world-daisy--4 { right: 5%; bottom: 18%; width: 10px; height: 10px; }
+.world-daisy--5 { left: 90%; bottom: 52%; width: 9px; height: 9px; }
+
+/* Minimal chunky header title banner */
 .world-header {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-bottom: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+  pointer-events: none;
 }
 
 .world-title {
   margin: 0;
-  font-size: clamp(1.25rem, 2.8vw, 2rem);
+  padding: 6px 24px 7px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf8 0%, #fff0cf 100%);
+  border: 3px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 5px 0 rgba(196, 132, 34, 0.28),
+    0 10px 20px rgba(24, 62, 96, 0.18),
+    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+  font-size: clamp(1.1rem, 2.3vw, 1.7rem);
   font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #1c3d5a;
-  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.75);
+  letter-spacing: -0.015em;
+  color: #173a58;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
+/* Interactive world stage */
 .world-stage {
   position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
   min-height: 0;
 }
 
 .place-dock {
-  width: min(100%, 1080px);
-  height: min(100%, 480px);
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-  gap: clamp(10px, 1.8vw, 18px);
+  position: relative;
+  width: 100%;
+  height: 100%;
 }
 
+/* Rock-solid toddler tap target (idle motion stays strictly on inner .place-tile__object) */
 .place-tile {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  transform: translate(-50%, -50%);
+  width: clamp(120px, 14.5vw, 166px);
+  height: clamp(112px, 21vh, 164px);
+  padding: 0;
+  border: 0;
+  background: transparent;
   appearance: none;
-  border: 4px solid rgba(255, 255, 255, 0.9);
-  border-radius: 26px;
-  padding: clamp(8px, 1.4vw, 14px);
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
+  outline: none;
+}
+
+.place-tile:focus-visible .place-tile__pedestal {
+  box-shadow:
+    0 0 0 4px #173a58,
+    0 0 0 7px #fff,
+    0 8px 0 var(--place-accent);
+}
+
+/* Organic diorama coordinates (landscape baseline: 1024x768) */
+.place-tile--nursery-rhymes { --x: 14%; --y: 19%; }
+.place-tile--spinning-globe { --x: 35%; --y: 17%; }
+.place-tile--write-letters  { --x: 65%; --y: 17%; }
+.place-tile--sleepy-stars   { --x: 86%; --y: 19%; }
+
+.place-tile--school-day     { --x: 21%; --y: 50%; }
+.place-tile--memory-match   { --x: 50%; --y: 47%; }
+.place-tile--picture-puzzle { --x: 79%; --y: 50%; }
+
+.place-tile--go-fishing     { --x: 20%; --y: 79%; }
+.place-tile--sink-or-float  { --x: 50%; --y: 80%; }
+.place-tile--read-words     { --x: 80%; --y: 79%; }
+
+/* Soft grounded contact shadow ellipse */
+.place-tile__shadow {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  width: 78%;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(16, 48, 42, 0.36) 0%, rgba(16, 48, 42, 0) 74%);
+  pointer-events: none;
+}
+
+.place-tile--biome-sky .place-tile__shadow {
+  background: radial-gradient(ellipse, rgba(35, 68, 128, 0.25) 0%, rgba(35, 68, 128, 0) 74%);
+}
+
+.place-tile--biome-pond .place-tile__shadow {
+  background: radial-gradient(ellipse, rgba(10, 68, 108, 0.34) 0%, rgba(10, 68, 108, 0) 76%);
+}
+
+/* Sleek low 3D elliptical biome pedestal disc under each toy */
+.place-tile__pedestal {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: 78%;
+  height: 30px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 34%, #fff 0%, var(--place-surface) 74%, color-mix(in srgb, var(--place-accent) 20%, #fff) 100%);
+  border: 2.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 7px 0 color-mix(in srgb, var(--place-accent) 78%, #1d3557),
+    0 14px 22px rgba(18, 52, 78, 0.22),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95);
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.place-tile--biome-sky .place-tile__pedestal {
+  background: radial-gradient(ellipse at 50% 32%, #fff 0%, #eef4ff 72%, #d8e5ff 100%);
+  box-shadow:
+    0 7px 0 rgba(124, 146, 204, 0.78),
+    0 14px 22px rgba(34, 62, 122, 0.2),
+    inset 0 2px 4px #fff;
+}
+
+.place-tile--biome-pond .place-tile__pedestal {
+  background: radial-gradient(ellipse at 50% 42%, rgba(235, 253, 255, 0.92) 0%, rgba(126, 224, 252, 0.72) 56%, rgba(44, 168, 220, 0.35) 100%);
+  border: 2.5px solid rgba(235, 253, 255, 0.9);
+  box-shadow:
+    0 5px 0 rgba(16, 118, 168, 0.52),
+    0 0 0 6px rgba(214, 249, 255, 0.32),
+    inset 0 2px 4px rgba(255, 255, 255, 0.88);
+}
+
+.place-tile--playable .place-tile__pedestal {
+  box-shadow:
+    0 7px 0 var(--place-accent),
+    0 0 24px color-mix(in srgb, var(--place-accent) 45%, transparent),
+    0 15px 24px rgba(18, 52, 78, 0.26),
+    inset 0 2px 4px #fff;
+}
+
+.place-tile--upcoming .place-tile__object {
+  opacity: 0.94;
+}
+
+.place-tile--selected .place-tile__pedestal {
+  box-shadow:
+    0 7px 0 var(--place-accent),
+    0 0 0 4px rgba(255, 255, 255, 0.95),
+    0 16px 28px rgba(18, 52, 78, 0.28);
+}
+
+/* Big chunky floating 3D toy icon popping dramatically off the pedestal */
+.place-tile__object {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  box-shadow:
-    0 10px 24px rgba(28, 61, 90, 0.12),
-    inset 0 -4px 0 rgba(28, 61, 90, 0.06);
-  transition:
-    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 160ms ease,
-    border-color 160ms ease;
-}
-
-.place-tile:active {
-  transform: scale(0.95);
-}
-
-.place-tile--playable {
-  box-shadow:
-    0 12px 28px rgba(28, 61, 90, 0.16),
-    inset 0 -4px 0 rgba(28, 61, 90, 0.08);
-}
-
-.place-tile--upcoming {
-  opacity: 0.86;
-}
-
-.place-tile--selected {
-  transform: translateY(-4px) scale(1.03);
-  box-shadow:
-    0 16px 32px rgba(28, 61, 90, 0.18),
-    0 0 0 4px rgba(255, 255, 255, 0.85);
-}
-
-.place-tile:focus-visible {
-  outline: 4px solid #1c3d5a;
-  outline-offset: 2px;
+  transform-origin: 50% 82%;
+  animation: hw-bob var(--idle-dur, 4.8s) ease-in-out var(--idle-delay, 0s) infinite;
+  transition: transform 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
 }
 
 .place-tile__icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(48px, 8.5vh, 84px);
-  height: clamp(48px, 8.5vh, 84px);
+  width: clamp(86px, 14.2vh, 128px);
+  height: clamp(86px, 14.2vh, 128px);
+  filter: drop-shadow(0 10px 10px rgba(18, 46, 72, 0.28));
+}
+
+.place-tile--playable .place-tile__icon {
+  filter:
+    drop-shadow(0 11px 13px rgba(18, 46, 72, 0.32))
+    drop-shadow(0 0 16px rgba(255, 246, 204, 0.55));
 }
 
 .place-svg {
@@ -186,24 +467,285 @@ body,
   display: block;
 }
 
-.place-tile__label {
-  font-size: clamp(0.8rem, 1.45vw, 1.05rem);
-  font-weight: 700;
-  color: #1f3347;
-  text-align: center;
-  line-height: 1.15;
+/* Tactile press & hover feel */
+.place-tile:hover .place-tile__pedestal {
+  transform: translateX(-50%) translateY(-2px);
 }
 
+.place-tile:active .place-tile__pedestal {
+  transform: translateX(-50%) translateY(3px);
+}
+
+.place-tile:active .place-tile__object {
+  animation-play-state: paused;
+  transform: scale(1.14, 0.84) translateY(4px);
+}
+
+/* Tap burst: squash -> stretch pop -> settle + sparkle ring */
+.place-tile--popping .place-tile__object {
+  animation: hw-squash-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.place-tile__sparkles {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.place-tile__sparkles i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ffe066 65%, #ffb703 100%);
+  opacity: 0;
+}
+
+.place-tile__sparkles i:nth-child(1) { --sx: -46px; --sy: -42px; }
+.place-tile__sparkles i:nth-child(2) { --sx: 46px; --sy: -38px; }
+.place-tile__sparkles i:nth-child(3) { --sx: -52px; --sy: 8px; }
+.place-tile__sparkles i:nth-child(4) { --sx: 50px; --sy: 12px; }
+.place-tile__sparkles i:nth-child(5) { --sx: 0px; --sy: -54px; }
+
+.place-tile--popping .place-tile__sparkles i {
+  animation: hw-sparkle-burst 320ms ease-out forwards;
+}
+
+/* Minimal rounded sticker label pill */
+.place-tile__label {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 3px 11px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 2px solid color-mix(in srgb, var(--place-accent) 48%, #fff);
+  box-shadow: 0 3px 0 rgba(20, 52, 82, 0.16);
+  font-size: clamp(0.74rem, 1.25vw, 0.92rem);
+  font-weight: 800;
+  color: #163652;
+  line-height: 1.1;
+}
+
+/* Keyframes (calm, gentle, unhurried) */
+@keyframes hw-bob {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(1.2deg);
+  }
+}
+
+@keyframes hw-squash-pop {
+  0% {
+    transform: scale(1, 1) translateY(0);
+  }
+  28% {
+    transform: scale(1.18, 0.8) translateY(5px);
+  }
+  62% {
+    transform: scale(0.92, 1.14) translateY(-12px);
+  }
+  100% {
+    transform: scale(1.06, 0.97) translateY(-4px);
+  }
+}
+
+@keyframes hw-sparkle-burst {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(calc(var(--sx) * 0.45), calc(var(--sy) * 0.45)) scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx), var(--sy)) scale(0.3);
+  }
+}
+
+@keyframes hw-drift {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(18px);
+  }
+}
+
+@keyframes hw-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes hw-sun-glow {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes hw-spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Compact landscape phones (e.g. 844x390) */
+@media (orientation: landscape) and (max-height: 480px) {
+  .world-header {
+    padding: 4px 12px 2px;
+  }
+
+  .world-title {
+    padding: 3px 14px 4px;
+    font-size: 1rem;
+  }
+
+  .place-tile {
+    width: clamp(92px, 13vw, 120px);
+    height: clamp(84px, 25vh, 108px);
+  }
+
+  .place-tile__pedestal {
+    height: 18px;
+    bottom: 14px;
+  }
+
+  .place-tile__shadow {
+    height: 14px;
+    bottom: 11px;
+  }
+
+  .place-tile__icon {
+    width: clamp(56px, 17.5vh, 76px);
+    height: clamp(56px, 17.5vh, 76px);
+  }
+
+  .place-tile__object {
+    margin-bottom: 14px;
+  }
+
+  .place-tile__label {
+    bottom: 1px;
+    padding: 2px 7px 3px;
+    font-size: 0.66rem;
+  }
+}
+
+/* Portrait phone & tablet: staggered winding hillside trail */
 @media (orientation: portrait) {
+  .world-sun-wrap {
+    top: 7%;
+    width: 82px;
+    height: 82px;
+  }
+
+  .world-layer--hills-far {
+    height: 42%;
+  }
+
+  .world-layer--hills-mid {
+    height: 38%;
+  }
+
+  .world-layer--front {
+    height: 24%;
+  }
+
+  .world-tree--left { left: 2%; top: 10%; }
+  .world-tree--right { right: 2%; top: 14%; }
+  .world-shrub--1,
+  .world-shrub--2 { display: none; }
+
   .place-dock {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(5, minmax(0, 1fr));
+    gap: 2px 12px;
+    padding: 6px max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    align-items: center;
+    justify-items: center;
+  }
+
+  .place-tile {
+    position: relative;
+    left: auto;
+    top: auto;
+    transform: none;
+    width: 100%;
+    max-width: 164px;
     height: 100%;
+    max-height: 140px;
+  }
+
+  .place-tile:nth-child(odd) {
+    transform: translateY(-4px);
+  }
+
+  .place-tile:nth-child(even) {
+    transform: translateY(6px);
+  }
+
+  .place-tile__pedestal {
+    height: 24px;
+    bottom: 18px;
+  }
+
+  .place-tile__icon {
+    width: clamp(72px, 11.4vh, 96px);
+    height: clamp(72px, 11.4vh, 96px);
+  }
+
+  .place-tile__object {
+    margin-bottom: 20px;
+  }
+
+  .place-tile__label {
+    font-size: clamp(0.7rem, 3.2vw, 0.84rem);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .place-tile {
+  .world-layer,
+  .place-tile__pedestal,
+  .place-tile__object {
     transition: none;
+  }
+
+  .world-layer {
+    transform: none;
+  }
+
+  .world-cloud,
+  .world-star,
+  .world-sun-rays,
+  .world-sun-core,
+  .place-tile__object,
+  .place-tile--popping .place-tile__object,
+  .place-tile--popping .place-tile__sparkles i {
+    animation: none;
   }
 }
