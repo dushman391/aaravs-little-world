@@ -218,14 +218,6 @@ export function App({
       data-sw-update-waiting={String(swStatus.updateWaiting)}
       aria-label={APP_NAME}
     >
-      <div className="world-sky" aria-hidden="true">
-        <span className="world-sun" />
-        <span className="world-cloud world-cloud--left" />
-        <span className="world-cloud world-cloud--right" />
-        <span className="world-hill world-hill--back" />
-        <span className="world-hill world-hill--front" />
-      </div>
-
       <header className="world-header">
         <h1 className="world-title">{APP_NAME}</h1>
       </header>
