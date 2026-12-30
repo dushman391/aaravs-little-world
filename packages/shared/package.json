@@ -1,6 +1,7 @@
 {
   "name": "@alw/shared",
   "version": "0.1.0",
+  "description": "Shared types and place definitions for Aru Valley",
   "private": true,
   "type": "module",
   "exports": {

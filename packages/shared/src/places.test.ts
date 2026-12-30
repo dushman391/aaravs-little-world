@@ -28,6 +28,6 @@ describe("TOP_10_PLACES", () => {
   });
 
   it("exports the canonical app name", () => {
-    expect(APP_NAME).toBe("Aarav's Little World");
+    expect(APP_NAME).toBe("Aru Valley");
   });
 });

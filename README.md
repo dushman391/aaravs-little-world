@@ -1,4 +1,4 @@
-# Aarav's Little World
+# Aru Valley
 
 An explorable, offline-first learning world for toddlers — real-life routines + early academia. Built with my kid; every feature earns its place with real usage evidence.
 
@@ -15,7 +15,7 @@ aaravs-little-world/
 ```
 
 - **Unified Cloudflare Worker + Static Assets (`aaravs-little-world`)**: Serves the built PWA (`apps/web/dist`) directly from Cloudflare's edge with SPA fallback (`not_found_handling: "single-page-application"`) and routes `/api/*` to the Hono Worker (`workers/api`). Same-origin eliminates CORS overhead and keeps free-tier usage minimal.
-- **Data bindings (Cloudflare Free Tier)**:
+- **Data bindings (Cloudflare Free Tier)** — repository and Cloudflare resource names (`aaravs-little-world*`) remain unchanged for now to avoid breaking deploys/bindings (follow-up if a repo rename is wanted):
   - `DB` (D1 `aaravs-little-world`): child profiles and batched events (P2/P3)
   - `CONTENT_BUCKET` (R2 `aaravs-little-world-content`): private content packs & signed family media (never in git)
   - `CONFIG_KV` (KV `aaravs-little-world-config`): content versions & feature flags

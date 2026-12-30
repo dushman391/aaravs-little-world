@@ -77,7 +77,7 @@ export interface AudioSequencerOptions {
 }
 
 /**
- * Single app-wide audio sequencer enforcing Aarav's Little World audio contracts:
+ * Single app-wide audio sequencer enforcing Aru Valley audio contracts:
  * - One active voice/sound at a time: fresh say()/playSequence() cuts previous line instantly.
  * - Unknown/empty voice key finishes silently after 60ms so chains never stall.
  * - playQueue(steps, onStep): plays strictly sequentially on real 'ended'; fresh say() retires it.

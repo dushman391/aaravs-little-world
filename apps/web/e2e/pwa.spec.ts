@@ -52,6 +52,8 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
     });
 
     await page.goto("/");
+    await expect(page).toHaveTitle("Aru Valley");
+    await expect(page.getByRole("heading", { level: 1, name: "Aru Valley" })).toBeVisible();
 
     // All 10 proven places render as buttons
     for (const label of EXPECTED_PLACES) {
@@ -75,10 +77,14 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
     const manifestRes = await request.get("/manifest.webmanifest");
     expect(manifestRes.status()).toBe(200);
     const manifest = (await manifestRes.json()) as {
+      name: string;
+      short_name: string;
       display: string;
       orientation: string;
       icons: Array<{ src: string; sizes: string; type: string; purpose?: string }>;
     };
+    expect(manifest.name).toBe("Aru Valley");
+    expect(manifest.short_name).toBe("Aru Valley");
     expect(manifest.display).toBe("standalone");
     expect(manifest.orientation).toBe("landscape");
     expect(manifest.icons.some((i) => i.sizes === "192x192")).toBe(true);
@@ -101,6 +107,8 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
     page,
   }) => {
     await page.goto("/");
+    await expect(page).toHaveTitle("Aru Valley");
+    await expect(page.getByRole("heading", { level: 1, name: "Aru Valley" })).toBeVisible();
 
     // Wait for the Service Worker to install, activate, and control this page
     await page.waitForFunction(async () => {
@@ -145,8 +153,8 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
             .toString("utf8")
             .replace("<html lang=\"en\">", "<html lang=\"en\" data-release=\"v2\">")
             .replace(
-              "<title>Aarav's Little World</title>",
-              "<title>Aarav's Little World — Updated</title>",
+              "<title>Aru Valley</title>",
+              "<title>Aru Valley — Updated</title>",
             );
           body = Buffer.from(html, "utf8");
         } else if (activeRelease === "v2" && safePath === "/sw.js") {
@@ -181,7 +189,7 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
       // Session 1: launches on v1
       const page1 = await context.newPage();
       await page1.goto(baseUrl);
-      await expect(page1).toHaveTitle("Aarav's Little World");
+      await expect(page1).toHaveTitle("Aru Valley");
       await expect(page1.locator("html")).not.toHaveAttribute("data-release", "v2");
 
       // Wait until SW v1 is active and controlling Session 1
@@ -206,7 +214,7 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
       });
 
       // Assert active session was NOT disrupted or swapped mid-game
-      await expect(page1).toHaveTitle("Aarav's Little World");
+      await expect(page1).toHaveTitle("Aru Valley");
       await expect(page1.locator("html")).not.toHaveAttribute("data-release", "v2");
       await expect(page1.locator("main")).toHaveAttribute(
         "data-sw-update-waiting",
@@ -219,13 +227,13 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
       // Session 2: next launch automatically gets v2 with zero manual action
       const page2 = await context.newPage();
       await page2.goto(baseUrl);
-      await expect(page2).toHaveTitle("Aarav's Little World — Updated");
+      await expect(page2).toHaveTitle("Aru Valley — Updated");
       await expect(page2.locator("html")).toHaveAttribute("data-release", "v2");
 
       // And Session 2 works completely offline on v2!
       await context.setOffline(true);
       await page2.reload({ waitUntil: "domcontentloaded" });
-      await expect(page2).toHaveTitle("Aarav's Little World — Updated");
+      await expect(page2).toHaveTitle("Aru Valley — Updated");
       await expect(page2.getByRole("button", { name: "Nursery Rhymes" })).toBeVisible();
     } finally {
       await context.close();

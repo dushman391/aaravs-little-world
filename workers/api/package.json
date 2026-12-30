@@ -1,6 +1,7 @@
 {
   "name": "@alw/api",
   "version": "0.1.0",
+  "description": "Cloudflare Worker API and static asset host for Aru Valley",
   "private": true,
   "type": "module",
   "scripts": {

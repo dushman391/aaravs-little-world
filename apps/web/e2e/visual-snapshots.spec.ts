@@ -29,7 +29,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/");
     await expect(
-      page.getByRole("main", { name: "Aarav's Little World" }),
+      page.getByRole("main", { name: "Aru Valley" }),
     ).toBeVisible();
     // Wait for staggered spring pop-in to settle cleanly
     await page.waitForTimeout(1300);
@@ -129,7 +129,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     await page.mouse.up();
     await page.waitForTimeout(250);
     await expect(
-      page.getByRole("main", { name: "Aarav's Little World" }),
+      page.getByRole("main", { name: "Aru Valley" }),
     ).toBeVisible();
     const afterBox = await memoryBtn.boundingBox();
     expect(afterBox!.x).toBeGreaterThan(beforeBox!.x + 40);

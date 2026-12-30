@@ -108,4 +108,4 @@ export function isPlayablePlace(placeId: string): placeId is PlaceId {
   return (PLAYABLE_PLACE_IDS as readonly string[]).includes(placeId);
 }
 
-export const APP_NAME = "Aarav's Little World" as const;
+export const APP_NAME = "Aru Valley" as const;

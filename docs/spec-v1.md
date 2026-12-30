@@ -1,4 +1,4 @@
-# V1 Spec
+# Aru Valley — V1 Spec
 
 ## Finish line
 Top 10 places running on Cloudflare as installable PWA, child profile onboarded, events flowing to parent dashboard, one update shipped merge->iPad untouched.

@@ -169,7 +169,7 @@ test.describe("P1.2 Nursery Rhymes E2E + visual snapshots", () => {
       return api ? api.getStopCount() : 0;
     });
     await page.getByTestId("place-home-button").click();
-    await expect(page.getByRole("main", { name: "Aarav's Little World" })).toBeVisible();
+    await expect(page.getByRole("main", { name: "Aru Valley" })).toBeVisible();
     const audioAfter = await page.evaluate(() => {
       const api = (
         window as unknown as {
