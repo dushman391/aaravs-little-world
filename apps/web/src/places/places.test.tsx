@@ -13,11 +13,15 @@ import { MemoryMatchPlace } from "./MemoryMatchPlace.tsx";
 import { SleepyStarsPlace } from "./SleepyStarsPlace.tsx";
 
 function createSpyAudio() {
-  const voiceCalls: Array<{ text: string; volume: number }> = [];
+  const voiceCalls: Array<{ text: string; clipUrl?: string; volume: number }> = [];
   const soundCalls: Array<{ soundId: string; volume: number }> = [];
   const driver: AudioPlaybackDriver = {
-    playVoice: ({ text, volume }) => {
-      voiceCalls.push({ text, volume });
+    playVoice: ({ text, clipUrl, volume }) => {
+      voiceCalls.push({
+        text,
+        ...(clipUrl !== undefined ? { clipUrl } : {}),
+        volume,
+      });
       return { done: Promise.resolve(), stop: vi.fn() };
     },
     playSound: ({ soundId, volume }) => {
@@ -297,5 +301,62 @@ describe("P1.1 Muse-ported Places", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("Sleepy Stars: passes hydrated num-1..num-10, shh, and goodnight voiceClipUrls to audio sequencer", async () => {
+    const { audio, voiceCalls } = createSpyAudio();
+    const events = new LocalEventBuffer("test_sleepy_clips");
+    const hydratedPack = {
+      ...LOCAL_FIXTURE_PACK.sleepyStars,
+      goodnightCue: {
+        ...LOCAL_FIXTURE_PACK.sleepyStars.goodnightCue,
+        voiceClipUrl: "/__alw_voice_cache__/assets/voice/p1/goodnight.mp3",
+      },
+      shhCue: {
+        voiceText: "Shh.",
+        soundId: "lullaby" as const,
+        voiceClipUrl: "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+      },
+      countClipUrls: {
+        1: "/__alw_voice_cache__/assets/voice/p1/num-1.mp3",
+      },
+    };
+
+    render(
+      <SleepyStarsPlace
+        pack={hydratedPack}
+        audio={audio}
+        events={events}
+        onGoHome={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("sleepy-star-1"));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(voiceCalls[0]?.clipUrl).toBe(
+      "/__alw_voice_cache__/assets/voice/p1/num-1.mp3",
+    );
+
+    fireEvent.click(screen.getByTestId("sleepy-plane"));
+    expect(voiceCalls.at(-1)?.clipUrl).toBe(
+      "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+    );
+
+    fireEvent.click(screen.getByTestId("sleepy-moon"));
+    expect(voiceCalls.at(-1)?.clipUrl).toBe(
+      "/__alw_voice_cache__/assets/voice/p1/goodnight.mp3",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sleepy owl" }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(voiceCalls.at(-1)?.clipUrl).toBe(
+      "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+    );
   });
 });

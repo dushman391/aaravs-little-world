@@ -48,11 +48,13 @@ describe("Nursery Rhymes content-pack schema & voice manifest", () => {
       },
       animalsSprite: {
         objectKey: VOICE_PACK_OBJECT_KEYS.animalsSprite,
+        url: "/__alw_voice_cache__/assets/sfx/animals.mp3",
         clips: { sheep: { start: 1.2, dur: 1.4 } },
       },
       p1ClipsPrefix: VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix,
       p1ClipUrls: {
         goodnight: "https://example.r2.cloudflarestorage.com/goodnight.mp3?sig=ok",
+        shh: "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
       },
     });
     expect(valid).toEqual({ ok: true, errors: [] });
@@ -61,12 +63,16 @@ describe("Nursery Rhymes content-pack schema & voice manifest", () => {
       rhymesSprite: { objectKey: "../secret.mp3", url: "javascript:alert(1)" },
       animalsSprite: {
         objectKey: "/abs/path.mp3",
+        url: "/__alw_voice_cache__/assets/sfx/animals.mp3?sig=forbidden",
         clips: { cow: { start: -1, dur: 0 } },
       },
       p1ClipsPrefix: "https://bad-prefix/",
+      p1ClipUrls: {
+        bad: "/__alw_voice_cache__/../secret.mp3",
+      },
     });
     expect(invalid.ok).toBe(false);
-    expect(invalid.errors.length).toBeGreaterThanOrEqual(4);
+    expect(invalid.errors.length).toBeGreaterThanOrEqual(6);
   });
 
   it("validates a complete nurseryRhymes pack", () => {

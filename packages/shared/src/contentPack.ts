@@ -155,6 +155,8 @@ export const VOICE_PACK_OBJECT_KEYS = {
 export const VOICE_PACK_MANIFEST_PATH = "/api/voice-pack/manifest" as const;
 export const VOICE_PACK_OBJECT_PATH_PREFIX = "/api/voice-pack/object/" as const;
 export const VOICE_PACK_DEVICE_TOKEN_HEADER = "X-ALW-Device-Token" as const;
+export const VOICE_PACK_CACHE_NAME = "alw-voice-v1" as const;
+export const VOICE_PACK_CACHE_PATH_PREFIX = "/__alw_voice_cache__/" as const;
 
 export const VOICE_PACK_KV_KEYS = {
   deviceToken: "voice_pack_device_token",
@@ -243,10 +245,13 @@ export interface ContentPack {
   readonly sleepyStars: {
     readonly stars: readonly SleepyStarItem[];
     readonly goodnightCue: VoiceAndSoundCue;
+    readonly shhCue?: VoiceAndSoundCue;
+    readonly countClipUrls?: Readonly<Record<number, string>>;
   };
   readonly goFishing: {
     readonly fish: readonly PondFishItem[];
     readonly countWords: readonly string[]; // 1..10
+    readonly countClipUrls?: Readonly<Record<number, string>>;
     readonly releaseCue: VoiceAndSoundCue;
     readonly bucketFullCue: VoiceAndSoundCue;
   };
@@ -288,6 +293,17 @@ function isSafeObjectKey(value: unknown): value is string {
 function isSafeOptionalUrl(value: unknown): boolean {
   if (value === undefined) return true;
   if (typeof value !== "string" || value.length === 0) return false;
+  if (value.startsWith(VOICE_PACK_CACHE_PATH_PREFIX)) {
+    const suffix = value.slice(VOICE_PACK_CACHE_PATH_PREFIX.length);
+    return (
+      suffix.length > 0 &&
+      !suffix.includes("..") &&
+      !suffix.includes("\\") &&
+      !suffix.includes("\0") &&
+      !suffix.includes("?") &&
+      !suffix.includes("#")
+    );
+  }
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:" || parsed.protocol === "http:";
