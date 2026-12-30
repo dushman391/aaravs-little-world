@@ -275,6 +275,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     await page.goto("/place/memory-match");
     const scene = page.getByRole("main", { name: "Memory Match" });
     await expect(scene).toBeVisible();
+    await expect(page.locator(".mem-card")).toHaveCount(12);
 
     // Capture face-down state before +380ms peek
     const downBuffer = await page.screenshot({

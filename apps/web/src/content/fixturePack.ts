@@ -12,6 +12,16 @@ import {
   type VoicePackManifest,
 } from "@alw/shared";
 
+import {
+  clearVoicePackCache,
+  isServiceWorkerControlled,
+  loadOfflineVoicePackManifest,
+  readCachedVoicePathSet,
+  resolveVoicePackWithCache,
+  saveManifestMeta,
+  type StorageLike,
+} from "./voiceCache.ts";
+
 /**
  * Canonical R2 object keys for private voice content packs (uploaded separately
  * to `aaravs-little-world-content`). Zero voice URLs or files live in this repo;
@@ -144,6 +154,10 @@ export const LOCAL_FIXTURE_PACK: ContentPack = {
     ],
     goodnightCue: {
       voiceText: "Goodnight.",
+      soundId: "lullaby",
+    },
+    shhCue: {
+      voiceText: "Shh.",
       soundId: "lullaby",
     },
   },
@@ -627,6 +641,20 @@ export function applyVoicePackManifest(
   }
   const voicePack = manifest as VoicePackManifest;
   const p1Urls = voicePack.p1ClipUrls;
+  const countClipUrls: Record<number, string> = {};
+  if (p1Urls) {
+    for (let i = 1; i <= 10; i += 1) {
+      const url = p1Urls[`num-${i}`];
+      if (url) {
+        countClipUrls[i] = url;
+      }
+    }
+  }
+  const hasCountClips = Object.keys(countClipUrls).length > 0;
+  const baseShhCue = base.sleepyStars.shhCue ?? {
+    voiceText: "Shh.",
+    soundId: "lullaby" as const,
+  };
   return {
     ...base,
     voicePack,
@@ -639,9 +667,14 @@ export function applyVoicePackManifest(
       goodnightCue: p1Urls?.goodnight
         ? { ...base.sleepyStars.goodnightCue, voiceClipUrl: p1Urls.goodnight }
         : base.sleepyStars.goodnightCue,
+      shhCue: p1Urls?.shh
+        ? { ...baseShhCue, voiceClipUrl: p1Urls.shh }
+        : baseShhCue,
+      ...(hasCountClips ? { countClipUrls } : {}),
     },
     goFishing: {
       ...base.goFishing,
+      ...(hasCountClips ? { countClipUrls } : {}),
       releaseCue: p1Urls?.byebye
         ? { ...base.goFishing.releaseCue, voiceClipUrl: p1Urls.byebye }
         : base.goFishing.releaseCue,
@@ -673,7 +706,23 @@ export interface VoiceManifestPackLoaderOptions {
    * no device token is present (avoids noisy 401s in CI, previews, and fresh browsers).
    */
   readonly requireDeviceToken?: boolean;
+  /** Enable Cache Storage hydration/offline fallback keyed by logical objectKey. */
+  readonly enableOfflineCache?: boolean;
+  /** Optional storage override for metadata persistence in tests. */
+  readonly storage?: StorageLike | null | undefined;
+  /** Optional CacheStorage override for tests. */
+  readonly cacheStorage?: CacheStorage | null | undefined;
+  /** Invoked when a valid online manifest is received (used to warm Cache Storage). */
+  readonly onManifestLoaded?: ((manifest: VoicePackManifest) => void) | undefined;
 }
+
+export type ManifestValidationResult =
+  | { readonly ok: true; readonly manifest: VoicePackManifest }
+  | {
+      readonly ok: false;
+      readonly status: number | null;
+      readonly reason: "unauthorized" | "unavailable" | "invalid" | "network";
+    };
 
 export function readStoredDeviceToken(
   storage?: Pick<Storage, "getItem"> | null,
@@ -692,10 +741,87 @@ export function readStoredDeviceToken(
   }
 }
 
+export function writeStoredDeviceToken(
+  token: string,
+  storage?: Partial<Pick<Storage, "setItem">> | null,
+): boolean {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return false;
+  }
+  try {
+    const store =
+      storage !== undefined
+        ? storage
+        : typeof window !== "undefined"
+          ? window.localStorage
+          : null;
+    if (!store?.setItem) {
+      return false;
+    }
+    store.setItem(DEVICE_TOKEN_STORAGE_KEY, trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearStoredDeviceToken(
+  storage?: Partial<Pick<Storage, "removeItem">> | null,
+): void {
+  try {
+    const store =
+      storage !== undefined
+        ? storage
+        : typeof window !== "undefined"
+          ? window.localStorage
+          : null;
+    store?.removeItem?.(DEVICE_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+export async function fetchAndValidateVoiceManifest(
+  manifestUrl: string,
+  token?: string,
+  fetchImpl: typeof fetch = fetch,
+  deviceTokenHeader: string = VOICE_PACK_DEVICE_TOKEN_HEADER,
+): Promise<ManifestValidationResult> {
+  try {
+    const headers: Record<string, string> = {};
+    const trimmed = token?.trim();
+    if (trimmed) {
+      headers[deviceTokenHeader] = trimmed;
+    }
+    const res = await fetchImpl(manifestUrl, {
+      credentials: "same-origin",
+      ...(Object.keys(headers).length > 0 ? { headers } : {}),
+    });
+    if (res.status === 401 || res.status === 403) {
+      return { ok: false, status: res.status, reason: "unauthorized" };
+    }
+    if (!res.ok) {
+      return { ok: false, status: res.status, reason: "unavailable" };
+    }
+    const contentType = res.headers.get("Content-Type")?.toLowerCase() ?? "";
+    if (contentType && !contentType.includes("json")) {
+      return { ok: false, status: res.status, reason: "invalid" };
+    }
+    const manifest = (await res.json()) as unknown;
+    if (!validateVoicePackManifest(manifest).ok) {
+      return { ok: false, status: res.status, reason: "invalid" };
+    }
+    return { ok: true, manifest: manifest as VoicePackManifest };
+  } catch {
+    return { ok: false, status: null, reason: "network" };
+  }
+}
+
 /**
  * Optional manifest-URL loader used when a signed R2 voice manifest endpoint is
  * configured. Falls back cleanly to LOCAL_FIXTURE_PACK when absent, unconfigured,
- * unauthorized, or offline.
+ * unauthorized, or offline without cached voice assets.
  */
 export function createVoiceManifestPackLoader(
   manifestUrl?: string,
@@ -711,33 +837,83 @@ export function createVoiceManifestPackLoader(
       if (options.requireDeviceToken && !token) {
         return LOCAL_FIXTURE_PACK;
       }
-      try {
-        const headers: Record<string, string> = {};
-        if (token) {
-          headers[options.deviceTokenHeader ?? VOICE_PACK_DEVICE_TOKEN_HEADER] = token;
+
+      const result = await fetchAndValidateVoiceManifest(
+        manifestUrl,
+        token,
+        fetchImpl,
+        options.deviceTokenHeader ?? VOICE_PACK_DEVICE_TOKEN_HEADER,
+      );
+
+      if (result.ok) {
+        let resolved = result.manifest;
+        if (options.enableOfflineCache) {
+          saveManifestMeta(result.manifest, options.storage);
+          if (isServiceWorkerControlled()) {
+            const cachedPaths = await readCachedVoicePathSet(
+              options.cacheStorage,
+            );
+            resolved = resolveVoicePackWithCache(
+              result.manifest,
+              cachedPaths,
+              true,
+            );
+          }
+          options.onManifestLoaded?.(result.manifest);
         }
-        const res = await fetchImpl(manifestUrl, {
-          credentials: "same-origin",
-          ...(Object.keys(headers).length > 0 ? { headers } : {}),
-        });
-        if (!res.ok) {
-          return LOCAL_FIXTURE_PACK;
+        return applyVoicePackManifest(LOCAL_FIXTURE_PACK, resolved);
+      }
+
+      if (result.reason === "unauthorized") {
+        // Token revoked or rotated: wipe local voice cache and fail closed.
+        if (options.enableOfflineCache) {
+          if (!options.deviceToken) {
+            clearStoredDeviceToken(options.storage);
+          }
+          await clearVoicePackCache({
+            storage: options.storage,
+            cacheStorage: options.cacheStorage,
+          });
         }
-        const manifest = (await res.json()) as unknown;
-        return applyVoicePackManifest(LOCAL_FIXTURE_PACK, manifest);
-      } catch {
         return LOCAL_FIXTURE_PACK;
       }
+
+      if (
+        options.enableOfflineCache &&
+        (result.reason === "network" || result.reason === "unavailable")
+      ) {
+        const cachedManifest = await loadOfflineVoicePackManifest({
+          storage: options.storage,
+          cacheStorage: options.cacheStorage,
+        });
+        if (cachedManifest) {
+          return applyVoicePackManifest(LOCAL_FIXTURE_PACK, cachedManifest);
+        }
+      }
+
+      return LOCAL_FIXTURE_PACK;
     },
   };
 }
 
 export function createDefaultPackLoader(
   fetchImpl: typeof fetch = fetch,
-  storage?: Pick<Storage, "getItem"> | null,
+  storage?: StorageLike | null,
+  options?: Pick<
+    VoiceManifestPackLoaderOptions,
+    "cacheStorage" | "enableOfflineCache" | "onManifestLoaded"
+  >,
 ): ContentPackLoader {
   return createVoiceManifestPackLoader(VOICE_PACK_MANIFEST_PATH, fetchImpl, {
     getDeviceToken: () => readStoredDeviceToken(storage),
     requireDeviceToken: true,
+    enableOfflineCache: options?.enableOfflineCache ?? true,
+    ...(storage !== undefined ? { storage } : {}),
+    ...(options?.cacheStorage !== undefined
+      ? { cacheStorage: options.cacheStorage }
+      : {}),
+    ...(options?.onManifestLoaded !== undefined
+      ? { onManifestLoaded: options.onManifestLoaded }
+      : {}),
   });
 }

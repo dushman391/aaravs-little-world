@@ -136,10 +136,16 @@ export function SleepyStarsPlace({
     });
 
     const countWord = COUNT_WORDS[nextCount - 1] ?? String(nextCount);
+    const countClipUrl = pack.countClipUrls?.[nextCount];
     if (nextCount >= pack.stars.length) {
       // Voice only — softTone() explicitly removed in Muse spec
       void audio.playQueue([
-        { key: "num-10", voiceText: countWord, volume: SLEEPY_STARS_VOLUME },
+        {
+          key: "num-10",
+          voiceText: countWord,
+          ...(countClipUrl !== undefined ? { voiceClipUrl: countClipUrl } : {}),
+          volume: SLEEPY_STARS_VOLUME,
+        },
         {
           key: `color-${colorName}`,
           voiceText: colorName,
@@ -167,6 +173,7 @@ export function SleepyStarsPlace({
         {
           key: `num-${nextCount}`,
           voiceText: countWord,
+          ...(countClipUrl !== undefined ? { voiceClipUrl: countClipUrl } : {}),
           volume: SLEEPY_STARS_VOLUME,
         },
         {
@@ -195,7 +202,10 @@ export function SleepyStarsPlace({
 
   const handleShhTap = () => {
     void audio.say({
-      voiceText: "Shh.",
+      voiceText: pack.shhCue?.voiceText ?? "Shh.",
+      ...(pack.shhCue?.voiceClipUrl !== undefined
+        ? { voiceClipUrl: pack.shhCue.voiceClipUrl }
+        : {}),
       volume: SLEEPY_STARS_VOLUME,
     });
   };
@@ -209,7 +219,10 @@ export function SleepyStarsPlace({
       },
       {
         key: "sleep-shh",
-        voiceText: "Shh.",
+        voiceText: pack.shhCue?.voiceText ?? "Shh.",
+        ...(pack.shhCue?.voiceClipUrl !== undefined
+          ? { voiceClipUrl: pack.shhCue.voiceClipUrl }
+          : {}),
         volume: SLEEPY_STARS_VOLUME,
       },
     ]);

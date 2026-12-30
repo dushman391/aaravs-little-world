@@ -112,8 +112,12 @@ export function createBrowserAudioDriver(): AudioPlaybackDriver {
         return {
           done,
           stop: () => {
-            audio.pause();
-            audio.currentTime = 0;
+            try {
+              audio.pause();
+              audio.currentTime = 0;
+            } catch {
+              // Ignore seek errors before metadata finishes loading
+            }
             finish();
           },
         };

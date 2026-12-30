@@ -316,6 +316,9 @@ export function MemoryMatchPlace({
               {
                 key: "sf-cheer1",
                 voiceText: pack.matchCue.voiceText,
+                ...(pack.matchCue.voiceClipUrl !== undefined
+                  ? { voiceClipUrl: pack.matchCue.voiceClipUrl }
+                  : {}),
                 volume: DEFAULT_PLACE_VOLUME,
               },
               {
@@ -340,6 +343,11 @@ export function MemoryMatchPlace({
           });
         } else {
           const cheerIdx = Math.floor(Math.random() * CHEER_LINES.length);
+          const cheerText = CHEER_LINES[cheerIdx] ?? pack.matchCue.voiceText;
+          const cheerClipUrl =
+            cheerText === pack.matchCue.voiceText
+              ? pack.matchCue.voiceClipUrl
+              : undefined;
           void audio.playQueue([
             {
               key: item.id,
@@ -351,7 +359,10 @@ export function MemoryMatchPlace({
             },
             {
               key: `sf-cheer${cheerIdx + 1}`,
-              voiceText: CHEER_LINES[cheerIdx] ?? pack.matchCue.voiceText,
+              voiceText: cheerText,
+              ...(cheerClipUrl !== undefined
+                ? { voiceClipUrl: cheerClipUrl }
+                : {}),
               volume: DEFAULT_PLACE_VOLUME,
             },
           ]);

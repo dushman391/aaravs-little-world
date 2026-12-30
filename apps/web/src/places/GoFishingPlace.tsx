@@ -433,6 +433,7 @@ export function GoFishingPlace({
       });
 
       const countWord = pack.countWords[pond.count - 1] ?? String(pond.count);
+      const countClipUrl = pack.countClipUrls?.[pond.count];
       if (pond.count >= MAX_BUCKET) {
         const bannerEl = bannerRef.current;
         if (bannerEl) {
@@ -447,6 +448,7 @@ export function GoFishingPlace({
           {
             key: "num-10",
             voiceText: countWord,
+            ...(countClipUrl !== undefined ? { voiceClipUrl: countClipUrl } : {}),
             volume: DEFAULT_PLACE_VOLUME,
           },
           {
@@ -461,6 +463,7 @@ export function GoFishingPlace({
       } else {
         void audio.say({
           voiceText: countWord,
+          ...(countClipUrl !== undefined ? { voiceClipUrl: countClipUrl } : {}),
           volume: DEFAULT_PLACE_VOLUME,
         });
       }

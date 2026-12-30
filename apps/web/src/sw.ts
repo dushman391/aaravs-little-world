@@ -6,7 +6,94 @@ declare const __ALW_PRECACHE_URLS__: readonly string[];
 
 const CACHE_PREFIX = "alw-shell-";
 const CACHE_NAME = `${CACHE_PREFIX}${__ALW_CACHE_VERSION__}`;
+const VOICE_CACHE_NAME = "alw-voice-v1";
+const VOICE_CACHE_PREFIX = "/__alw_voice_cache__/";
 const PRECACHE_URLS: readonly string[] = __ALW_PRECACHE_URLS__;
+
+function parseByteRange(
+  rangeHeader: string,
+  totalSize: number,
+): { start: number; end: number } | "unsatisfiable" | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!match) {
+    return null;
+  }
+  const [, startStr, endStr] = match;
+  if (!startStr && !endStr) {
+    return null;
+  }
+  if (!startStr && endStr) {
+    const suffix = Number.parseInt(endStr, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0 || totalSize === 0) {
+      return "unsatisfiable";
+    }
+    const len = Math.min(suffix, totalSize);
+    return { start: totalSize - len, end: totalSize - 1 };
+  }
+  const start = Number.parseInt(startStr!, 10);
+  if (!Number.isFinite(start) || start >= totalSize) {
+    return "unsatisfiable";
+  }
+  if (!endStr) {
+    return { start, end: totalSize - 1 };
+  }
+  const end = Number.parseInt(endStr, 10);
+  if (!Number.isFinite(end) || end < start) {
+    return "unsatisfiable";
+  }
+  return { start, end: Math.min(end, totalSize - 1) };
+}
+
+async function handleVoiceCacheRequest(
+  request: Request,
+  pathname: string,
+): Promise<Response> {
+  const cache = await caches.open(VOICE_CACHE_NAME);
+  const cached = await cache.match(pathname, { ignoreVary: true });
+  if (!cached) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
+
+  const contentType = cached.headers.get("Content-Type") || "audio/mpeg";
+  const rangeHeader = request.headers.get("range");
+  if (rangeHeader) {
+    const buffer = await cached.arrayBuffer();
+    const parsed = parseByteRange(rangeHeader, buffer.byteLength);
+    if (parsed === "unsatisfiable") {
+      return new Response("Range Not Satisfiable", {
+        status: 416,
+        headers: {
+          "Content-Range": `bytes */${buffer.byteLength}`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (parsed) {
+      const slice = buffer.slice(parsed.start, parsed.end + 1);
+      return new Response(slice, {
+        status: 206,
+        headers: {
+          "Content-Type": contentType,
+          "Accept-Ranges": "bytes",
+          "Content-Range": `bytes ${parsed.start}-${parsed.end}/${buffer.byteLength}`,
+          "Content-Length": String(slice.byteLength),
+          "Cache-Control": "private, max-age=300",
+        },
+      });
+    }
+  }
+
+  const headers = new Headers(cached.headers);
+  headers.set("Content-Type", contentType);
+  headers.set("Accept-Ranges", "bytes");
+  if (!headers.has("Cache-Control")) {
+    headers.set("Cache-Control", "private, max-age=300");
+  }
+  return new Response(cached.body, { status: 200, headers });
+}
 
 export type ServiceWorkerControlMessage =
   | { readonly type: "ACTIVATE_ON_SESSION_END" }
@@ -69,6 +156,13 @@ self.addEventListener("fetch", (event: FetchEvent) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Serve offline voice assets from logical-key Cache Storage with Range 206 support.
+  // Never falls back to network so unpaired or uncached paths stay fail-closed.
+  if (url.pathname.startsWith(VOICE_CACHE_PREFIX)) {
+    event.respondWith(handleVoiceCacheRequest(request, url.pathname));
     return;
   }
 
