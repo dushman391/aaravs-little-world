@@ -69,7 +69,7 @@ test.describe("P1.1 Places E2E (Muse craft port, physics, timings, leave-stops-a
 
     await page.getByTestId("place-home-button").click();
     await expect(
-      page.getByRole("main", { name: "Aarav's Little World" }),
+      page.getByRole("main", { name: "Aru Valley" }),
     ).toBeVisible();
 
     const audioAfterLeave = await page.evaluate(() => {
@@ -167,7 +167,7 @@ test.describe("P1.1 Places E2E (Muse craft port, physics, timings, leave-stops-a
     // Leaving place via Home stops ALL audio cold
     await page.getByTestId("place-home-button").click();
     await expect(
-      page.getByRole("main", { name: "Aarav's Little World" }),
+      page.getByRole("main", { name: "Aru Valley" }),
     ).toBeVisible();
     const isPlaying = await page.evaluate(() => {
       const api = (window as unknown as { __ALW_AUDIO__?: { isPlaying: () => boolean } })
@@ -234,7 +234,7 @@ test.describe("P1.1 Places E2E (Muse craft port, physics, timings, leave-stops-a
 
     await page.getByTestId("place-home-button").click();
     await expect(
-      page.getByRole("main", { name: "Aarav's Little World" }),
+      page.getByRole("main", { name: "Aru Valley" }),
     ).toBeVisible();
     const isPlaying = await page.evaluate(() => {
       const api = (window as unknown as { __ALW_AUDIO__?: { isPlaying: () => boolean } })

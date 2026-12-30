@@ -53,7 +53,7 @@ describe("Home screen floating medallion dock", () => {
 
     fireEvent.click(screen.getByTestId("place-home-button"));
     expect(
-      screen.getByRole("main", { name: "Aarav's Little World" }),
+      screen.getByRole("main", { name: "Aru Valley" }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
 
@@ -72,7 +72,7 @@ describe("Home screen floating medallion dock", () => {
 
     expect(window.location.pathname).toBe("/");
     expect(
-      screen.getByRole("main", { name: "Aarav's Little World" }),
+      screen.getByRole("main", { name: "Aru Valley" }),
     ).toBeInTheDocument();
   });
 

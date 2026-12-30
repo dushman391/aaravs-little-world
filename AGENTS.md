@@ -1,4 +1,4 @@
-# AGENTS.md — Aarav's Little World
+# AGENTS.md — Aru Valley
 
 Shared contract for all agents (Baymax, Antigravity, humans). The repo is the shared brain.
 
