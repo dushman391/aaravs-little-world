@@ -1,4 +1,4 @@
-import { TOP_10_PLACES, type PlaceId } from "./places.ts";
+import { ALL_PLACES, type PlaceId } from "./places.ts";
 
 export const EVENT_SCHEMA_VERSION = 1 as const;
 
@@ -29,7 +29,7 @@ export interface EventValidationResult {
 }
 
 const VALID_EVENT_TYPES = new Set<string>(LEARNING_EVENT_TYPES);
-const VALID_PLACE_IDS = new Set<string>(TOP_10_PLACES.map((p) => p.id));
+const VALID_PLACE_IDS = new Set<string>(ALL_PLACES.map((p) => p.id));
 const PLACE_REQUIRED_TYPES = new Set<LearningEventType>([
   "place_open",
   "place_close",

@@ -91,7 +91,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
       };
     });
 
-    expect(layoutCheck.count).toBe(10);
+    expect(layoutCheck.count).toBe(11);
     expect(layoutCheck.overlaps).toEqual([]);
     expect(layoutCheck.distinctRows).toBeGreaterThanOrEqual(3);
     expect(layoutCheck.minWidth).toBeGreaterThanOrEqual(96);
@@ -104,9 +104,9 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     expect(externalRequests).toEqual([]);
     expect(consoleErrors).toEqual([]);
 
-    // Verify all 10 medallions are cleanly tappable without obstruction
+    // Verify all 11 medallions are cleanly tappable without obstruction
     const tiles = page.locator(".place-tile");
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
       await tiles.nth(i).click({ trial: true });
     }
 
@@ -144,7 +144,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
       const portraitPage = await portraitCtx.newPage();
       await installVoicePackMocks(portraitPage);
       await portraitPage.goto("/");
-      await expect(portraitPage.locator(".place-tile")).toHaveCount(10);
+      await expect(portraitPage.locator(".place-tile")).toHaveCount(11);
       await portraitPage.waitForTimeout(1300);
 
       const portraitCheck = await portraitPage.evaluate(() => ({
@@ -178,7 +178,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
       const landscapePage = await landscapeCtx.newPage();
       await installVoicePackMocks(landscapePage);
       await landscapePage.goto("/");
-      await expect(landscapePage.locator(".place-tile")).toHaveCount(10);
+      await expect(landscapePage.locator(".place-tile")).toHaveCount(11);
       await landscapePage.waitForTimeout(1300);
 
       const landscapeCheck = await landscapePage.evaluate(() => ({

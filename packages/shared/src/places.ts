@@ -8,7 +8,8 @@ export type PlaceId =
   | "write-letters"
   | "sink-or-float"
   | "picture-puzzle"
-  | "read-words";
+  | "read-words"
+  | "lines-patterns";
 
 export type PlaceCategory = "routine" | "academia";
 
@@ -97,11 +98,28 @@ export const TOP_10_PLACES: readonly PlaceDefinition[] = [
   },
 ] as const;
 
+export const LINES_PATTERNS_PLACE: PlaceDefinition = {
+  id: "lines-patterns",
+  label: "Lines & Patterns",
+  category: "academia",
+  accentColor: "#57B84B",
+  surfaceColor: "#ECF9E9",
+} as const;
+
+/** All homepage world places (10 proven places + Lines & Patterns simple tracing). */
+export const ALL_PLACES: readonly PlaceDefinition[] = [
+  ...TOP_10_PLACES,
+  LINES_PATTERNS_PLACE,
+] as const;
+
 export const PLAYABLE_PLACE_IDS: readonly PlaceId[] = [
   "nursery-rhymes",
   "sleepy-stars",
   "go-fishing",
   "memory-match",
+  "lines-patterns",
+  "write-letters",
+  "read-words",
 ] as const;
 
 export function isPlayablePlace(placeId: string): placeId is PlaceId {

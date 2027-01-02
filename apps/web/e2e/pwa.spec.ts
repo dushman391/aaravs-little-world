@@ -20,6 +20,7 @@ const EXPECTED_PLACES = [
   "Sink or Float",
   "Picture Puzzle",
   "Read Words",
+  "Lines & Patterns",
 ];
 
 const MIME_TYPES: Record<string, string> = {
@@ -33,7 +34,7 @@ const MIME_TYPES: Record<string, string> = {
 };
 
 test.describe("PWA shell, offline reload, and between-session update", () => {
-  test("home screen loads full-screen landscape with all 10 places and valid installable manifest", async ({
+  test("home screen loads full-screen landscape with all 11 places and valid installable manifest", async ({
     page,
     request,
   }) => {
@@ -57,7 +58,7 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
     await expect(page).toHaveTitle("Aru Valley");
     await expect(page.getByRole("heading", { level: 1, name: "Aru Valley" })).toBeVisible();
 
-    // All 10 proven places render as buttons
+    // All 11 places render as buttons (10 proven places + Lines & Patterns)
     for (const label of EXPECTED_PLACES) {
       await expect(page.getByRole("button", { name: label })).toBeVisible();
     }

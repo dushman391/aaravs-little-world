@@ -1,6 +1,6 @@
 import {
+  ALL_PLACES,
   APP_NAME,
-  TOP_10_PLACES,
   VOICE_PACK_MANIFEST_PATH,
   isPlayablePlace,
   type ContentPack,
@@ -46,6 +46,21 @@ const SleepyStarsPlace = lazy(() =>
 const MemoryMatchPlace = lazy(() =>
   import("./places/MemoryMatchPlace.tsx").then((m) => ({
     default: m.MemoryMatchPlace,
+  })),
+);
+const LinesPatternsPlace = lazy(() =>
+  import("./places/LinesPatternsPlace.tsx").then((m) => ({
+    default: m.LinesPatternsPlace,
+  })),
+);
+const WriteLettersPlace = lazy(() =>
+  import("./places/WriteLettersPlace.tsx").then((m) => ({
+    default: m.WriteLettersPlace,
+  })),
+);
+const ReadWordsPlace = lazy(() =>
+  import("./places/ReadWordsPlace.tsx").then((m) => ({
+    default: m.ReadWordsPlace,
   })),
 );
 
@@ -393,6 +408,55 @@ export function App({
     );
   }
 
+  if (route.kind === "place" && route.placeId === "lines-patterns") {
+    return (
+      <Suspense fallback={<main className="scene lines-scene" aria-label="Lines & Patterns" />}>
+        <LinesPatternsPlace
+          pack={pack.linesPatterns}
+          audio={audio}
+          events={events}
+          voiceStatus={voiceStatus}
+          voiceError={voiceError}
+          onRetryVoice={handleRetryVoice}
+          onGoHome={navigateHome}
+        />
+      </Suspense>
+    );
+  }
+
+  if (route.kind === "place" && route.placeId === "write-letters") {
+    return (
+      <Suspense fallback={<main className="scene write-scene" aria-label="Write Letters" />}>
+        <WriteLettersPlace
+          pack={pack.writeLetters}
+          animalsSprite={pack.voicePack?.animalsSprite}
+          audio={audio}
+          events={events}
+          voiceStatus={voiceStatus}
+          voiceError={voiceError}
+          onRetryVoice={handleRetryVoice}
+          onGoHome={navigateHome}
+        />
+      </Suspense>
+    );
+  }
+
+  if (route.kind === "place" && route.placeId === "read-words") {
+    return (
+      <Suspense fallback={<main className="scene read-scene" aria-label="Read Words" />}>
+        <ReadWordsPlace
+          pack={pack.readWords}
+          audio={audio}
+          events={events}
+          voiceStatus={voiceStatus}
+          voiceError={voiceError}
+          onRetryVoice={handleRetryVoice}
+          onGoHome={navigateHome}
+        />
+      </Suspense>
+    );
+  }
+
   return (
     <main
       className="world-shell"
@@ -408,7 +472,7 @@ export function App({
 
       <section className="world-stage">
         <PlaceDock
-          places={TOP_10_PLACES}
+          places={ALL_PLACES}
           selectedPlaceId={selectedPlaceholderId}
           onSelectPlace={navigateToPlace}
         />
