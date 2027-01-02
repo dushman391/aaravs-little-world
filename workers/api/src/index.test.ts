@@ -1,6 +1,5 @@
 import {
   VOICE_PACK_ALLOWED_OBJECT_KEYS,
-  VOICE_PACK_DEVICE_TOKEN_HEADER,
   VOICE_PACK_KV_KEYS,
   VOICE_PACK_MANIFEST_PATH,
   VOICE_PACK_OBJECT_KEYS,
@@ -212,56 +211,30 @@ describe("workers/api", () => {
       });
     }
 
-    it("rejects unauthorized manifest requests in both prod and isolated previews", async () => {
-      const noHeaderProd = await app.request(
-        VOICE_PACK_MANIFEST_PATH,
-        undefined,
-        createVoiceEnv(),
-      );
-      expect(noHeaderProd.status).toBe(401);
-      expect(noHeaderProd.headers.get("cache-control")).toBe("no-store");
-
-      const noHeaderPreview = await app.request(
-        VOICE_PACK_MANIFEST_PATH,
-        undefined,
-        createTestEnv({
-          CONFIG_KV: undefined as unknown as KVNamespace,
-          CONTENT_BUCKET: undefined as unknown as R2Bucket,
-        }),
-      );
-      expect(noHeaderPreview.status).toBe(401);
-
-      const wrongToken = await app.request(
-        VOICE_PACK_MANIFEST_PATH,
-        { headers: { [VOICE_PACK_DEVICE_TOKEN_HEADER]: "wrong" } },
-        createVoiceEnv(),
-      );
-      expect(wrongToken.status).toBe(401);
-    });
-
-    it("returns 503 when token header is sent but preview/KV bindings are unavailable", async () => {
+    it("returns 503 when preview/KV bindings or signing secret are unavailable", async () => {
       const previewRes = await app.request(
         VOICE_PACK_MANIFEST_PATH,
-        { headers: { [VOICE_PACK_DEVICE_TOKEN_HEADER]: TEST_DEVICE_TOKEN } },
+        undefined,
         createTestEnv({
           CONFIG_KV: undefined as unknown as KVNamespace,
           CONTENT_BUCKET: undefined as unknown as R2Bucket,
         }),
       );
       expect(previewRes.status).toBe(503);
+      expect(previewRes.headers.get("cache-control")).toBe("no-store");
 
       const missingKvKeysRes = await app.request(
         VOICE_PACK_MANIFEST_PATH,
-        { headers: { [VOICE_PACK_DEVICE_TOKEN_HEADER]: TEST_DEVICE_TOKEN } },
+        undefined,
         createVoiceEnv({ CONFIG_KV: createMockKv({}) }),
       );
       expect(missingKvKeysRes.status).toBe(503);
     });
 
-    it("returns a valid signed VoicePackManifest for all 17 keys without leaking secrets", async () => {
+    it("returns 200 with a valid signed VoicePackManifest for all 65 keys without a device token or leaking secrets", async () => {
       const res = await app.request(
         `https://aaravs-little-world.example${VOICE_PACK_MANIFEST_PATH}`,
-        { headers: { [VOICE_PACK_DEVICE_TOKEN_HEADER]: TEST_DEVICE_TOKEN } },
+        undefined,
         createVoiceEnv(),
       );
       expect(res.status).toBe(200);
@@ -273,21 +246,23 @@ describe("workers/api", () => {
 
       const manifest = JSON.parse(rawText) as VoicePackManifest;
       expect(validateVoicePackManifest(manifest)).toEqual({ ok: true, errors: [] });
-      expect(manifest.rhymesSprite.url).toContain("/api/voice-pack/object/assets/voice/rhymes.mp3?");
+      expect(manifest.rhymesSprite.url).toContain(
+        `/api/voice-pack/object/${VOICE_PACK_OBJECT_KEYS.rhymesSprite}?`,
+      );
       expect(manifest.animalsSprite.url).toContain("/api/voice-pack/object/assets/sfx/animals.mp3?");
       expect(manifest.animalsSprite.clips).toEqual({
         cow: { start: 0.5, dur: 1.2 },
         sheep: { start: 2.0, dur: 1.1 },
       });
-      expect(Object.keys(manifest.p1ClipUrls ?? {})).toHaveLength(15);
-      expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toHaveLength(17);
+      expect(Object.keys(manifest.p1ClipUrls ?? {})).toHaveLength(63);
+      expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toHaveLength(65);
     });
 
     it("serves HEAD, full GET, and Range 206/416 requests for signed object URLs and rejects invalid/expired/unlisted requests", async () => {
       const env = createVoiceEnv();
       const manifestRes = await app.request(
         `https://aaravs-little-world.example${VOICE_PACK_MANIFEST_PATH}`,
-        { headers: { [VOICE_PACK_DEVICE_TOKEN_HEADER]: TEST_DEVICE_TOKEN } },
+        undefined,
         env,
       );
       const manifest = (await manifestRes.json()) as VoicePackManifest;
@@ -295,7 +270,7 @@ describe("workers/api", () => {
 
       // Unsigned & listing requests are denied
       const unsignedRes = await app.request(
-        "https://aaravs-little-world.example/api/voice-pack/object/assets/voice/rhymes.mp3",
+        `https://aaravs-little-world.example/api/voice-pack/object/${VOICE_PACK_OBJECT_KEYS.rhymesSprite}`,
         undefined,
         env,
       );
@@ -325,7 +300,7 @@ describe("workers/api", () => {
         TEST_SIGNING_SECRET,
       );
       const expiredRes = await app.request(
-        `https://aaravs-little-world.example/api/voice-pack/object/assets/voice/rhymes.mp3?exp=${expiredExp}&sig=${expiredSig}`,
+        `https://aaravs-little-world.example/api/voice-pack/object/${VOICE_PACK_OBJECT_KEYS.rhymesSprite}?exp=${expiredExp}&sig=${expiredSig}`,
         undefined,
         env,
       );

@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { installVoicePackMocks } from "./voicePackMock.ts";
 
 const SNAPSHOT_DIR = path.resolve(process.cwd(), "test-results/snapshots");
 
@@ -54,6 +55,7 @@ test.describe("P1.2 Nursery Rhymes E2E + visual snapshots", () => {
       }
     });
 
+    await installVoicePackMocks(page);
     await page.goto("/");
     await waitForServiceWorkerControl(page);
 

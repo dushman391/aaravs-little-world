@@ -1,6 +1,5 @@
 import {
   VOICE_PACK_ALLOWED_OBJECT_KEYS,
-  VOICE_PACK_DEVICE_TOKEN_HEADER,
   VOICE_PACK_KV_KEYS,
   VOICE_PACK_MANIFEST_PATH,
   VOICE_PACK_OBJECT_KEYS,
@@ -64,31 +63,6 @@ async function importHmacKey(secret: string): Promise<CryptoKey> {
     false,
     ["sign", "verify"],
   );
-}
-
-/** Constant-time string comparison by hashing both values to fixed SHA-256 digests first. */
-async function timingSafeStringEqual(
-  provided: string,
-  expected: string,
-): Promise<boolean> {
-  const [providedHash, expectedHash] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(provided)),
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-  ]);
-  const subtleWithTiming = crypto.subtle as SubtleCrypto & {
-    timingSafeEqual?: (a: ArrayBuffer, b: ArrayBuffer) => boolean;
-  };
-  if (typeof subtleWithTiming.timingSafeEqual === "function") {
-    return subtleWithTiming.timingSafeEqual(providedHash, expectedHash);
-  }
-  // Node.js Vitest fallback (crypto.subtle.timingSafeEqual is Workers-only)
-  const a = new Uint8Array(providedHash);
-  const b = new Uint8Array(expectedHash);
-  let diff = a.byteLength ^ b.byteLength;
-  for (let i = 0; i < a.byteLength; i += 1) {
-    diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  }
-  return diff === 0;
 }
 
 export async function signVoiceObjectKey(
@@ -167,19 +141,6 @@ export function registerVoicePackRoutes(app: Hono<{ Bindings: Env }>): void {
   app.get(VOICE_PACK_MANIFEST_PATH, async (c) => {
     c.header("Cache-Control", "no-store");
 
-    // Fail closed before inspecting bindings so unauthorized callers are always
-    // rejected in both isolated PR previews and production.
-    const providedToken = c.req.header(VOICE_PACK_DEVICE_TOKEN_HEADER)?.trim();
-    if (!providedToken) {
-      console.log(
-        JSON.stringify({
-          event: "voice_manifest_denied",
-          reason: "missing_token",
-        }),
-      );
-      return c.json({ error: "Unauthorized" }, 401);
-    }
-
     if (getMissingBindings(c.env)) {
       console.log(
         JSON.stringify({
@@ -190,33 +151,23 @@ export function registerVoicePackRoutes(app: Hono<{ Bindings: Env }>): void {
       return c.json({ error: "Service Unavailable" }, 503);
     }
 
-    const [expectedToken, signingSecret, rawAnimalClips] = await Promise.all([
-      c.env.CONFIG_KV.get(VOICE_PACK_KV_KEYS.deviceToken),
+    // Interim public-voice decision (Manoj, 1 Jan 2027, #24): anyone with the
+    // link receives short-lived HMAC-signed URLs while R2 stays private.
+    // Proper parent auth / per-device tokens return in P2.
+    const [signingSecret, rawAnimalClips] = await Promise.all([
       c.env.CONFIG_KV.get(VOICE_PACK_KV_KEYS.signingSecret),
       c.env.CONFIG_KV.get(VOICE_PACK_KV_KEYS.animalClips, "json"),
     ]);
 
-    if (!expectedToken || !signingSecret) {
+    if (!signingSecret) {
       console.error(
         JSON.stringify({
           event: "voice_manifest_unavailable",
           reason: "missing_kv_config",
-          hasDeviceToken: Boolean(expectedToken),
-          hasSigningSecret: Boolean(signingSecret),
+          hasSigningSecret: false,
         }),
       );
       return c.json({ error: "Service Unavailable" }, 503);
-    }
-
-    const validToken = await timingSafeStringEqual(providedToken, expectedToken);
-    if (!validToken) {
-      console.log(
-        JSON.stringify({
-          event: "voice_manifest_denied",
-          reason: "invalid_token",
-        }),
-      );
-      return c.json({ error: "Unauthorized" }, 401);
     }
 
     const origin = new URL(c.req.url).origin;

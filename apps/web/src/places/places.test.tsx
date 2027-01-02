@@ -10,6 +10,7 @@ import { LOCAL_FIXTURE_PACK } from "../content/fixturePack.ts";
 import { LocalEventBuffer } from "../events/eventBuffer.ts";
 import { GoFishingPlace } from "./GoFishingPlace.tsx";
 import { MemoryMatchPlace } from "./MemoryMatchPlace.tsx";
+import { NurseryRhymesPlace } from "./NurseryRhymesPlace.tsx";
 import { SleepyStarsPlace } from "./SleepyStarsPlace.tsx";
 
 function createSpyAudio() {
@@ -303,22 +304,28 @@ describe("P1.1 Muse-ported Places", () => {
     }
   });
 
-  it("Sleepy Stars: passes hydrated num-1..num-10, shh, and goodnight voiceClipUrls to audio sequencer", async () => {
+  it("Sleepy Stars: passes hydrated num-1..num-10, colors, friends, shh, and goodnight voiceClipUrls to audio sequencer", async () => {
     const { audio, voiceCalls } = createSpyAudio();
     const events = new LocalEventBuffer("test_sleepy_clips");
     const hydratedPack = {
       ...LOCAL_FIXTURE_PACK.sleepyStars,
       goodnightCue: {
         ...LOCAL_FIXTURE_PACK.sleepyStars.goodnightCue,
-        voiceClipUrl: "/__alw_voice_cache__/assets/voice/p1/goodnight.mp3",
+        voiceClipUrl: "/__alw_voice_cache__/assets/voice/manoj-v1/p1/goodnight.mp3",
       },
       shhCue: {
         voiceText: "Shh.",
         soundId: "lullaby" as const,
-        voiceClipUrl: "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+        voiceClipUrl: "/__alw_voice_cache__/assets/voice/manoj-v1/p1/shh.mp3",
       },
       countClipUrls: {
-        1: "/__alw_voice_cache__/assets/voice/p1/num-1.mp3",
+        1: "/__alw_voice_cache__/assets/voice/manoj-v1/p1/num-1.mp3",
+      },
+      colorClipUrls: {
+        yellow: "/__alw_voice_cache__/assets/voice/manoj-v1/p1/color-yellow.mp3",
+      },
+      friendClipUrls: {
+        owl: "/__alw_voice_cache__/assets/voice/manoj-v1/p1/card-owl.mp3",
       },
     };
 
@@ -337,17 +344,20 @@ describe("P1.1 Muse-ported Places", () => {
       await Promise.resolve();
     });
     expect(voiceCalls[0]?.clipUrl).toBe(
-      "/__alw_voice_cache__/assets/voice/p1/num-1.mp3",
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/num-1.mp3",
+    );
+    expect(voiceCalls[1]?.clipUrl).toBe(
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/color-yellow.mp3",
     );
 
     fireEvent.click(screen.getByTestId("sleepy-plane"));
     expect(voiceCalls.at(-1)?.clipUrl).toBe(
-      "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/shh.mp3",
     );
 
     fireEvent.click(screen.getByTestId("sleepy-moon"));
     expect(voiceCalls.at(-1)?.clipUrl).toBe(
-      "/__alw_voice_cache__/assets/voice/p1/goodnight.mp3",
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/goodnight.mp3",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Sleepy owl" }));
@@ -355,8 +365,114 @@ describe("P1.1 Muse-ported Places", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(voiceCalls.at(-1)?.clipUrl).toBe(
-      "/__alw_voice_cache__/assets/voice/p1/shh.mp3",
+    expect(voiceCalls.slice(-2).map((c) => c.clipUrl)).toEqual([
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/card-owl.mp3",
+      "/__alw_voice_cache__/assets/voice/manoj-v1/p1/shh.mp3",
+    ]);
+  });
+
+  it("Memory Match: passes hydrated card label and cheer voiceClipUrls to audio sequencer", async () => {
+    vi.useFakeTimers();
+    try {
+      const { audio, voiceCalls } = createSpyAudio();
+      const events = new LocalEventBuffer("test_memory_clips");
+      const hydratedPack = {
+        ...LOCAL_FIXTURE_PACK.memoryMatch,
+        cheerClipUrls: {
+          "Yay!": "/__alw_voice_cache__/assets/voice/manoj-v1/p1/yay.mp3",
+          "Great job!": "/__alw_voice_cache__/assets/voice/manoj-v1/p1/cheer-greatjob.mp3",
+          "Hooray!": "/__alw_voice_cache__/assets/voice/manoj-v1/p1/cheer-hooray.mp3",
+        },
+        themes: LOCAL_FIXTURE_PACK.memoryMatch.themes.map((theme) => ({
+          ...theme,
+          pairs: theme.pairs.map((card) => ({
+            ...card,
+            cue: {
+              ...card.cue,
+              voiceClipUrl: `/__alw_voice_cache__/assets/voice/manoj-v1/p1/card-${card.id}.mp3`,
+            },
+          })),
+        })),
+      };
+
+      render(
+        <MemoryMatchPlace
+          pack={hydratedPack}
+          audio={audio}
+          events={events}
+          onGoHome={vi.fn()}
+        />,
+      );
+
+      // Finish initial peek
+      act(() => {
+        vi.advanceTimersByTime(380 + 1500 + 420);
+      });
+
+      const cards = screen.getAllByTestId(/^memory-card-/);
+      const first = cards[0]!;
+      const firstPairId = first.getAttribute("data-pair-id")!;
+      fireEvent.click(first);
+      expect(voiceCalls.at(-1)?.clipUrl).toBe(
+        `/__alw_voice_cache__/assets/voice/manoj-v1/p1/card-${firstPairId}.mp3`,
+      );
+
+      // Switch to Sea theme (uses cheer clips on match)
+      fireEvent.click(screen.getByTestId("memory-theme-sea"));
+      act(() => {
+        vi.advanceTimersByTime(380 + 1500 + 420);
+      });
+
+      const seaCards = screen.getAllByTestId(/^memory-card-/);
+      const seaFirst = seaCards[0]!;
+      const seaPairId = seaFirst.getAttribute("data-pair-id")!;
+      const seaMatch = seaCards.find(
+        (c) => c !== seaFirst && c.getAttribute("data-pair-id") === seaPairId,
+      )!;
+      fireEvent.click(seaFirst);
+      fireEvent.click(seaMatch);
+      await act(async () => {
+        vi.advanceTimersByTime(460);
+        await Promise.resolve();
+      });
+
+      const cheerCall = voiceCalls.at(-1);
+      expect(cheerCall?.clipUrl).toMatch(
+        /^\/__alw_voice_cache__\/assets\/voice\/manoj-v1\/p1\/(yay|cheer-greatjob|cheer-hooray)\.mp3$/,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Nursery Rhymes: shows visible retry banner and blocks silent playback when voice fails to load", () => {
+    const { audio } = createSpyAudio();
+    const events = new LocalEventBuffer("test_rhymes_retry");
+    const onRetryVoice = vi.fn();
+
+    render(
+      <NurseryRhymesPlace
+        pack={LOCAL_FIXTURE_PACK.nurseryRhymes}
+        audio={audio}
+        events={events}
+        voiceStatus="error"
+        voiceError="Voice service unavailable (HTTP 503)."
+        onRetryVoice={onRetryVoice}
+        onGoHome={vi.fn()}
+      />,
     );
+
+    const main = screen.getByRole("main", { name: "Nursery Rhymes" });
+    expect(main).toHaveAttribute("data-voice-status", "error");
+    expect(screen.getByTestId("voice-retry-banner")).toHaveTextContent(
+      "Voice service unavailable (HTTP 503).",
+    );
+
+    // Tapping Twinkle must NOT start silent virtual playback
+    fireEvent.click(screen.getByTestId("rhyme-btn-twinkle"));
+    expect(main).toHaveAttribute("data-active-rhyme", "");
+
+    fireEvent.click(screen.getByTestId("voice-retry-button"));
+    expect(onRetryVoice).toHaveBeenCalledTimes(1);
   });
 });

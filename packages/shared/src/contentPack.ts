@@ -146,10 +146,17 @@ export interface NurseryRhymesPack {
   readonly voicePack?: VoicePackManifest;
 }
 
+/**
+ * Active versioned R2 prefix for private voice audio (Option 2 rollback layout).
+ * Baymax's original pack remains untouched at `assets/voice/rhymes.mp3` and
+ * `assets/voice/p1/*.mp3` so reverting this prefix restores the prior pack.
+ */
+export const VOICE_PACK_VERSION_PREFIX = "assets/voice/manoj-v1/" as const;
+
 export const VOICE_PACK_OBJECT_KEYS = {
-  rhymesSprite: "assets/voice/rhymes.mp3",
+  rhymesSprite: `${VOICE_PACK_VERSION_PREFIX}rhymes.mp3`,
   animalsSprite: "assets/sfx/animals.mp3",
-  p1ClipsPrefix: "assets/voice/p1/",
+  p1ClipsPrefix: `${VOICE_PACK_VERSION_PREFIX}p1/`,
 } as const;
 
 export const VOICE_PACK_MANIFEST_PATH = "/api/voice-pack/manifest" as const;
@@ -165,10 +172,15 @@ export const VOICE_PACK_KV_KEYS = {
 } as const;
 
 /**
- * Canonical R2 object keys for individual P1 place voice clips (15 clips).
+ * Canonical R2 object keys for individual P1 place voice clips (63 clips):
+ * - 15 core P1 clips (`num-1`..`num-10`, `goodnight`, `shh`, `byebye`, `welldone`, `yay`)
+ * - 7 Sleepy Stars colors (`color-*`)
+ * - 2 Memory Match cheers (`cheer-greatjob`, `cheer-hooray`)
+ * - 39 Memory Match card labels (`card-*`, also covering Sleepy Stars `owl`/`bear`/`cat`)
  * Private audio stays in R2 `aaravs-little-world-content` — never in git.
  */
 export const VOICE_PACK_P1_CLIP_KEYS: Readonly<Record<string, string>> = {
+  // Core 15 P1 clips
   "num-1": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-1.mp3`,
   "num-2": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-2.mp3`,
   "num-3": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}num-3.mp3`,
@@ -184,9 +196,62 @@ export const VOICE_PACK_P1_CLIP_KEYS: Readonly<Record<string, string>> = {
   byebye: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}byebye.mp3`,
   welldone: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}welldone.mp3`,
   yay: `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}yay.mp3`,
+  // 7 Sleepy Stars colors
+  "color-yellow": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-yellow.mp3`,
+  "color-white": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-white.mp3`,
+  "color-pink": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-pink.mp3`,
+  "color-blue": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-blue.mp3`,
+  "color-purple": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-purple.mp3`,
+  "color-green": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-green.mp3`,
+  "color-orange": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}color-orange.mp3`,
+  // 2 Memory Match extra cheers
+  "cheer-greatjob": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}cheer-greatjob.mp3`,
+  "cheer-hooray": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}cheer-hooray.mp3`,
+  // 16 Animals (also covers Sleepy Stars owl/bear/cat)
+  "card-elephant": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-elephant.mp3`,
+  "card-dog": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-dog.mp3`,
+  "card-cat": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-cat.mp3`,
+  "card-cow": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-cow.mp3`,
+  "card-lion": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-lion.mp3`,
+  "card-pig": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-pig.mp3`,
+  "card-monkey": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-monkey.mp3`,
+  "card-duck": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-duck.mp3`,
+  "card-sheep": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-sheep.mp3`,
+  "card-horse": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-horse.mp3`,
+  "card-bear": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-bear.mp3`,
+  "card-panda": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-panda.mp3`,
+  "card-owl": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-owl.mp3`,
+  "card-fox": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-fox.mp3`,
+  "card-frog": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-frog.mp3`,
+  "card-bee": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-bee.mp3`,
+  // 12 Sea friends
+  "card-dolphin": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-dolphin.mp3`,
+  "card-whale": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-whale.mp3`,
+  "card-shark": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-shark.mp3`,
+  "card-crab": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-crab.mp3`,
+  "card-octopus": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-octopus.mp3`,
+  "card-turtle": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-turtle.mp3`,
+  "card-fish": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-fish.mp3`,
+  "card-starfish": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-starfish.mp3`,
+  "card-jellyfish": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-jellyfish.mp3`,
+  "card-squid": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-squid.mp3`,
+  "card-pufferfish": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-pufferfish.mp3`,
+  "card-seal": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-seal.mp3`,
+  // 11 Yummy food
+  "card-apple": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-apple.mp3`,
+  "card-watermelon": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-watermelon.mp3`,
+  "card-pineapple": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-pineapple.mp3`,
+  "card-bscake": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-bscake.mp3`,
+  "card-cookie": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-cookie.mp3`,
+  "card-egg": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-egg.mp3`,
+  "card-milk": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-milk.mp3`,
+  "card-carrot": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-carrot.mp3`,
+  "card-jam": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-jam.mp3`,
+  "card-yogurt": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-yogurt.mp3`,
+  "card-lemonade": `${VOICE_PACK_OBJECT_KEYS.p1ClipsPrefix}card-lemonade.mp3`,
 };
 
-/** Exact allowlist of the 17 private R2 voice pack objects (no bucket listing). */
+/** Exact allowlist of the 65 private R2 voice pack objects (no bucket listing). */
 export const VOICE_PACK_ALLOWED_OBJECT_KEYS: readonly string[] = [
   VOICE_PACK_OBJECT_KEYS.rhymesSprite,
   VOICE_PACK_OBJECT_KEYS.animalsSprite,
@@ -194,45 +259,45 @@ export const VOICE_PACK_ALLOWED_OBJECT_KEYS: readonly string[] = [
 ];
 
 export const RHYME_SPRITE_SEGMENTS: readonly RhymeSongItem[] = [
-  { id: "twinkle", label: "Twinkle, Twinkle, Little Star", start: 0.0, dur: 16.68 },
-  { id: "humpty", label: "Humpty Dumpty", start: 17.58, dur: 13.08 },
-  { id: "jackjill", label: "Jack and Jill", start: 31.55, dur: 11.48 },
-  { id: "buckle", label: "One, Two, Buckle My Shoe", start: 43.93, dur: 13.68 },
-  { id: "spider", label: "Itsy-Bitsy Spider", start: 58.51, dur: 16.93 },
-  { id: "teddy", label: "Teddy Bear, Teddy Bear, Turn Around", start: 76.76, dur: 24.55 },
-  { id: "bus", label: "The Wheels on the Bus", start: 102.21, dur: 42.0 },
-  { id: "headshoulders", label: "Head, Shoulders, Knees and Toes", start: 145.11, dur: 29.0 },
-  { id: "mary", label: "Mary Had a Little Lamb", start: 188.79, dur: 45.05 },
-  { id: "macdonald", label: "Old MacDonald Had a Farm", start: 234.74, dur: 90.96 },
-  { id: "johnny", label: "Johnny Johnny Yes Papa", start: 345.12, dur: 36.1 },
-  { id: "rain", label: "Rain, Rain, Go Away", start: 390.54, dur: 17.75 },
+  { id: "twinkle", label: "Twinkle, Twinkle, Little Star", start: 0.0, dur: 11.89 },
+  { id: "humpty", label: "Humpty Dumpty", start: 12.39, dur: 8.65 },
+  { id: "jackjill", label: "Jack and Jill", start: 21.54, dur: 7.94 },
+  { id: "buckle", label: "One, Two, Buckle My Shoe", start: 29.98, dur: 12.37 },
+  { id: "spider", label: "Itsy-Bitsy Spider", start: 42.84, dur: 12.45 },
+  { id: "teddy", label: "Teddy Bear, Teddy Bear, Turn Around", start: 55.8, dur: 19.86 },
+  { id: "bus", label: "The Wheels on the Bus", start: 76.15, dur: 34.62 },
+  { id: "headshoulders", label: "Head, Shoulders, Knees and Toes", start: 111.27, dur: 13.01 },
+  { id: "mary", label: "Mary Had a Little Lamb", start: 124.78, dur: 27.6 },
+  { id: "macdonald", label: "Old MacDonald Had a Farm", start: 152.88, dur: 68.76 },
+  { id: "johnny", label: "Johnny Johnny Yes Papa", start: 222.14, dur: 17.99 },
+  { id: "rain", label: "Rain, Rain, Go Away", start: 240.63, dur: 8.94 },
 ] as const;
 
 export const RHYME_NAME_CLIPS: Readonly<Record<RhymeNameClipId, AudioSpriteSegment>> = {
-  head: { start: 175.01, dur: 0.73 },
-  shoulders: { start: 176.09, dur: 1.24 },
-  knees: { start: 177.68, dur: 1.33 },
-  toes: { start: 179.36, dur: 1.39 },
-  eyes: { start: 181.1, dur: 2.0 },
-  ears: { start: 183.45, dur: 1.02 },
-  mouth: { start: 184.82, dur: 1.03 },
-  nose: { start: 186.2, dur: 1.34 },
-  mary: { start: 326.6, dur: 1.07 },
-  lamb: { start: 328.42, dur: 1.66 },
-  school: { start: 330.84, dur: 0.83 },
-  children: { start: 332.42, dur: 0.97 },
-  cow: { start: 334.14, dur: 0.75 },
-  pig: { start: 335.64, dur: 0.89 },
-  duck: { start: 337.28, dur: 0.82 },
-  sheep: { start: 338.85, dur: 0.73 },
-  horse: { start: 340.33, dur: 0.91 },
-  macdonald: { start: 341.99, dur: 1.48 },
-  johnny: { start: 382.12, dur: 0.94 },
-  papa: { start: 383.63, dur: 0.97 },
-  sugar: { start: 385.16, dur: 1.0 },
-  yum: { start: 386.73, dur: 1.74 },
-  cat: { start: 409.19, dur: 0.53 },
-  rain: { start: 410.32, dur: 0.75 },
+  head: { start: 250.07, dur: 0.38 },
+  shoulders: { start: 250.95, dur: 0.72 },
+  knees: { start: 252.17, dur: 0.5 },
+  toes: { start: 253.17, dur: 0.46 },
+  eyes: { start: 254.13, dur: 0.39 },
+  ears: { start: 255.02, dur: 0.44 },
+  mouth: { start: 255.95, dur: 0.35 },
+  nose: { start: 256.81, dur: 0.42 },
+  mary: { start: 257.73, dur: 0.37 },
+  lamb: { start: 258.6, dur: 0.48 },
+  school: { start: 259.58, dur: 0.38 },
+  children: { start: 260.46, dur: 0.47 },
+  cow: { start: 261.43, dur: 0.33 },
+  pig: { start: 262.26, dur: 0.29 },
+  duck: { start: 263.05, dur: 0.36 },
+  sheep: { start: 263.91, dur: 0.41 },
+  horse: { start: 264.82, dur: 0.32 },
+  macdonald: { start: 265.64, dur: 0.85 },
+  johnny: { start: 266.99, dur: 0.38 },
+  papa: { start: 267.87, dur: 0.64 },
+  sugar: { start: 269.01, dur: 0.39 },
+  yum: { start: 269.9, dur: 0.56 },
+  cat: { start: 270.96, dur: 0.3 },
+  rain: { start: 271.76, dur: 0.6 },
 } as const;
 
 export interface ContentPack {
@@ -247,6 +312,8 @@ export interface ContentPack {
     readonly goodnightCue: VoiceAndSoundCue;
     readonly shhCue?: VoiceAndSoundCue;
     readonly countClipUrls?: Readonly<Record<number, string>>;
+    readonly colorClipUrls?: Readonly<Record<string, string>>;
+    readonly friendClipUrls?: Readonly<Partial<Record<"owl" | "bear" | "cat", string>>>;
   };
   readonly goFishing: {
     readonly fish: readonly PondFishItem[];
@@ -259,6 +326,7 @@ export interface ContentPack {
     readonly themes: readonly MemoryThemePack[];
     readonly matchCue: VoiceAndSoundCue;
     readonly completeCue: VoiceAndSoundCue;
+    readonly cheerClipUrls?: Readonly<Record<string, string>>;
   };
 }
 

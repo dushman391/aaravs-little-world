@@ -294,6 +294,47 @@ body,
   }
 }
 
+.voice-retry-pill {
+  position: fixed;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 520px);
+  padding: 10px 14px 10px 18px;
+  border-radius: 999px;
+  background: rgba(255, 252, 245, 0.96);
+  color: #173a58;
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow:
+    0 6px 0 rgba(23, 58, 88, 0.14),
+    0 14px 28px rgba(20, 42, 68, 0.18);
+  border: 2px solid rgba(23, 58, 88, 0.12);
+}
+
+.voice-retry-pill__btn {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  background: #228fe0;
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #1668a6;
+}
+
+.voice-retry-pill__btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #1668a6;
+}
+
 @media (orientation: landscape) and (max-height: 480px) {
   .world-header {
     padding: 4px 12px 0;

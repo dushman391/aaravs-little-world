@@ -1,33 +1,14 @@
+import {
+  VOICE_PACK_ALLOWED_OBJECT_KEYS,
+  VOICE_PACK_OBJECT_KEYS,
+} from "@alw/shared";
 import { expect, test, type Page } from "@playwright/test";
+import {
+  SAMPLE_AUDIO_LEN,
+  installVoicePackMocks,
+} from "./voicePackMock.ts";
 
-const SAMPLE_AUDIO_LEN = 4096;
-const VALID_TOKEN = "e2e-test-device-token";
-
-const P1_CLIP_KEYS = {
-  "num-1": "assets/voice/p1/num-1.mp3",
-  "num-2": "assets/voice/p1/num-2.mp3",
-  "num-3": "assets/voice/p1/num-3.mp3",
-  "num-4": "assets/voice/p1/num-4.mp3",
-  "num-5": "assets/voice/p1/num-5.mp3",
-  "num-6": "assets/voice/p1/num-6.mp3",
-  "num-7": "assets/voice/p1/num-7.mp3",
-  "num-8": "assets/voice/p1/num-8.mp3",
-  "num-9": "assets/voice/p1/num-9.mp3",
-  "num-10": "assets/voice/p1/num-10.mp3",
-  goodnight: "assets/voice/p1/goodnight.mp3",
-  shh: "assets/voice/p1/shh.mp3",
-  byebye: "assets/voice/p1/byebye.mp3",
-  welldone: "assets/voice/p1/welldone.mp3",
-  yay: "assets/voice/p1/yay.mp3",
-} as const;
-
-function makeSampleAudioBuffer(length = SAMPLE_AUDIO_LEN): Buffer {
-  const buf = Buffer.alloc(length);
-  for (let i = 0; i < length; i += 1) {
-    buf[i] = i % 251;
-  }
-  return buf;
-}
+const EXPECTED_CACHE_COUNT = VOICE_PACK_ALLOWED_OBJECT_KEYS.length;
 
 async function waitForServiceWorkerControl(page: Page) {
   await page.waitForFunction(async () => {
@@ -37,164 +18,36 @@ async function waitForServiceWorkerControl(page: Page) {
   });
 }
 
-async function installVoicePackMocks(
-  page: Page,
-  audioBytes: Buffer,
-  receivedTokens: string[],
-) {
-  await page.route("**/api/voice-pack/manifest", async (route) => {
-    const token = route.request().headers()["x-alw-device-token"] ?? "";
-    receivedTokens.push(token);
-    if (token !== VALID_TOKEN) {
-      await route.fulfill({
-        status: 401,
-        contentType: "application/json",
-        body: JSON.stringify({ error: "Unauthorized" }),
-      });
-      return;
-    }
-    const origin = new URL(route.request().url()).origin;
-    const exp = Math.floor(Date.now() / 1000) + 3600;
-    const sig = "a".repeat(64);
-    const signed = (key: string) =>
-      `${origin}/api/voice-pack/object/${key}?exp=${exp}&sig=${sig}`;
-    const p1ClipUrls = Object.fromEntries(
-      Object.entries(P1_CLIP_KEYS).map(([clipId, key]) => [clipId, signed(key)]),
-    );
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      headers: { "Cache-Control": "no-store" },
-      body: JSON.stringify({
-        rhymesSprite: {
-          objectKey: "assets/voice/rhymes.mp3",
-          url: signed("assets/voice/rhymes.mp3"),
-        },
-        animalsSprite: {
-          objectKey: "assets/sfx/animals.mp3",
-          url: signed("assets/sfx/animals.mp3"),
-        },
-        p1ClipsPrefix: "assets/voice/p1/",
-        p1ClipKeys: P1_CLIP_KEYS,
-        p1ClipUrls,
-      }),
-    });
-  });
-
-  await page.route(/\/api\/voice-pack\/object\//, async (route) => {
-    const rangeHeader = route.request().headers()["range"];
-    const method = route.request().method();
-    if (rangeHeader) {
-      const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader);
-      if (match) {
-        const start = Number.parseInt(match[1]!, 10);
-        const end = match[2]
-          ? Math.min(Number.parseInt(match[2], 10), audioBytes.byteLength - 1)
-          : audioBytes.byteLength - 1;
-        const chunk = audioBytes.subarray(start, end + 1);
-        await route.fulfill({
-          status: 206,
-          headers: {
-            "Content-Type": "audio/mpeg",
-            "Accept-Ranges": "bytes",
-            "Content-Range": `bytes ${start}-${end}/${audioBytes.byteLength}`,
-            "Content-Length": String(chunk.byteLength),
-            "Cache-Control": "private, max-age=300",
-            ETag: '"e2e-v1"',
-          },
-          body: method === "HEAD" ? undefined : chunk,
-        });
-        return;
-      }
-    }
-    await route.fulfill({
-      status: 200,
-      headers: {
-        "Content-Type": "audio/mpeg",
-        "Accept-Ranges": "bytes",
-        "Content-Length": String(audioBytes.byteLength),
-        "Cache-Control": "private, max-age=300",
-        ETag: '"e2e-v1"',
-      },
-      body: method === "HEAD" ? undefined : audioBytes,
-    });
-  });
-}
-
-test.describe("Voice pack manifest, pairing UX, offline cache, and fixture fallback E2E", () => {
-  test("unpaired browser keeps zero pairing UI on home, makes zero manifest calls, and stays silent fixture", async ({
-    page,
-  }) => {
-    const manifestCalls: string[] = [];
-    const consoleErrors: string[] = [];
-
-    page.on("request", (req) => {
-      if (req.url().includes("/api/voice-pack/")) {
-        manifestCalls.push(req.url());
-      }
-    });
-    page.on("console", (msg) => {
-      if (msg.type() === "error") consoleErrors.push(msg.text());
-    });
-
-    await page.goto("/");
-    await expect(page.getByRole("main", { name: "Aru Valley" })).toBeVisible();
-    await expect(page.getByText(/device pairing|unpair|paste token/i)).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Nursery Rhymes" }).click();
-    const main = page.getByRole("main", { name: "Nursery Rhymes" });
-    await expect(main).toBeVisible();
-    await expect(main).toHaveAttribute("data-fixture-audio", "true");
-    expect(manifestCalls).toEqual([]);
-    expect(consoleErrors).toEqual([]);
-  });
-
-  test("invalid /#pair=<token> clears hash immediately and stays fail-closed without storing token", async ({
-    page,
-  }) => {
-    const audioBytes = makeSampleAudioBuffer();
-    const receivedTokens: string[] = [];
-    await installVoicePackMocks(page, audioBytes, receivedTokens);
-
-    await page.goto("/#pair=invalid-token-value");
-    await expect(page.getByRole("main", { name: "Aru Valley" })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("");
-    await expect.poll(() => receivedTokens.length).toBeGreaterThanOrEqual(1);
-    expect(receivedTokens).toContain("invalid-token-value");
-
-    const stored = await page.evaluate(() =>
-      window.localStorage.getItem("alw:device-token"),
-    );
-    expect(stored).toBeNull();
-
-    await page.getByRole("button", { name: "Nursery Rhymes" }).click();
-    await expect(page.getByRole("main", { name: "Nursery Rhymes" })).toHaveAttribute(
-      "data-fixture-audio",
-      "true",
-    );
-  });
-
-  test("pairs via /#pair=<token>, caches 17 logical keys, plays offline with Range 206, stops on leave, and unpairs via /pair", async ({
+test.describe("Open voice pack, legacy pair no-op, retry state, and offline cache E2E", () => {
+  test("fresh browser needs no pairing, fetches manifest 200 with no token header, caches 65 logical keys, plays Twinkle offline with Range 206, and stops on leave", async ({
     context,
     page,
   }) => {
     test.setTimeout(60_000);
-    const audioBytes = makeSampleAudioBuffer();
-    const receivedTokens: string[] = [];
-    await installVoicePackMocks(page, audioBytes, receivedTokens);
+    const consoleErrors: string[] = [];
+    const manifestHeadersSeen: Array<Record<string, string>> = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await installVoicePackMocks(page, {
+      onManifestRequest: (headers) => manifestHeadersSeen.push(headers),
+    });
 
     await page.goto("/");
     await waitForServiceWorkerControl(page);
+    await expect(page.getByRole("main", { name: "Aru Valley" })).toBeVisible();
+    await expect(page.getByRole("main", { name: "Aru Valley" })).toHaveAttribute(
+      "data-voice-status",
+      "ready",
+    );
+    await expect(page.getByText(/device pairing|unpair|paste token/i)).toHaveCount(0);
 
-    // Pair via client-side hash fragment — token scrubbed immediately from URL
-    await page.goto(`/#pair=${VALID_TOKEN}`);
-    await waitForServiceWorkerControl(page);
-    await expect.poll(() => page.evaluate(() => window.location.hash)).toBe("");
-    await expect.poll(() =>
-      page.evaluate(() => window.localStorage.getItem("alw:device-token")),
-    ).toBe(VALID_TOKEN);
+    expect(manifestHeadersSeen.length).toBeGreaterThanOrEqual(1);
+    expect(manifestHeadersSeen[0]?.["x-alw-device-token"]).toBeUndefined();
 
-    // Wait for all 17 voice pack objects to land in Cache Storage keyed by logical objectKey
+    // Wait for all 65 voice pack objects to land in Cache Storage keyed by logical objectKey
     await expect
       .poll(
         () =>
@@ -205,48 +58,43 @@ test.describe("Voice pack manifest, pairing UX, offline cache, and fixture fallb
             const reqs = await cache.keys();
             return reqs.length;
           }),
-        { timeout: 15_000 },
+        { timeout: 20_000 },
       )
-      .toBe(17);
+      .toBe(EXPECTED_CACHE_COUNT);
 
-    const cacheAudit = await page.evaluate(async () => {
+    const expectedRhymesPath = `/__alw_voice_cache__/${VOICE_PACK_OBJECT_KEYS.rhymesSprite}`;
+    const cacheAudit = await page.evaluate(async (rhymesPath) => {
       const cache = await caches.open("alw-voice-v1");
       const keys = (await cache.keys()).map((r) => new URL(r.url));
       const meta = window.localStorage.getItem("alw:voice-manifest-meta") ?? "";
       return {
         count: keys.length,
         hasQueryParam: keys.some((u) => u.search.length > 0),
-        hasRhymes: keys.some(
-          (u) => u.pathname === "/__alw_voice_cache__/assets/voice/rhymes.mp3",
-        ),
+        hasRhymes: keys.some((u) => u.pathname === rhymesPath),
         metaHasSig: meta.includes("sig="),
         metaHasExp: meta.includes("exp="),
       };
-    });
+    }, expectedRhymesPath);
     expect(cacheAudit).toEqual({
-      count: 17,
+      count: EXPECTED_CACHE_COUNT,
       hasQueryParam: false,
       hasRhymes: true,
       metaHasSig: false,
       metaHasExp: false,
     });
 
-    // Check /pair status screen shows Paired + 17/17 offline audio
-    await page.goto("/pair");
-    await expect(page.getByTestId("pair-status")).toHaveText("Paired");
-    await expect(page.getByTestId("pair-cache-status")).toContainText("17/17");
-
     // Go offline (airplane mode) and reload directly into Nursery Rhymes
     await context.setOffline(true);
     await page.goto("/place/nursery-rhymes", { waitUntil: "domcontentloaded" });
     const main = page.getByRole("main", { name: "Nursery Rhymes" });
     await expect(main).toBeVisible();
+    await expect(main).toHaveAttribute("data-voice-status", "ready");
     await expect(main).toHaveAttribute("data-fixture-audio", "false");
 
     // Service Worker serves cached MP3 with exact 206 Partial Content Range response offline
-    const offlineRange = await page.evaluate(async () => {
-      const fullRes = await fetch("/__alw_voice_cache__/assets/voice/rhymes.mp3");
-      const rangeRes = await fetch("/__alw_voice_cache__/assets/voice/rhymes.mp3", {
+    const offlineRange = await page.evaluate(async (rhymesPath) => {
+      const fullRes = await fetch(rhymesPath);
+      const rangeRes = await fetch(rhymesPath, {
         headers: { Range: "bytes=0-1023" },
       });
       const buf = new Uint8Array(await rangeRes.arrayBuffer());
@@ -259,7 +107,7 @@ test.describe("Voice pack manifest, pairing UX, offline cache, and fixture fallb
         firstByte: buf[0],
         lastByte: buf[buf.byteLength - 1],
       };
-    });
+    }, expectedRhymesPath);
     expect(offlineRange).toEqual({
       fullStatus: 200,
       rangeStatus: 206,
@@ -289,93 +137,69 @@ test.describe("Voice pack manifest, pairing UX, offline cache, and fixture fallb
     expect(audioAfter.playing).toBe(false);
     expect(audioAfter.stopCount).toBeGreaterThan(stopBefore);
 
-    // Go back online, unpair via /pair, verify cache and token wiped + fixture mode restored
     await context.setOffline(false);
-    await page.goto("/pair");
-    await page.getByTestId("pair-unpair-button").click();
-    await expect(page.getByTestId("pair-status")).toHaveText("Not paired");
-
-    const afterUnpair = await page.evaluate(async () => ({
-      token: window.localStorage.getItem("alw:device-token"),
-      meta: window.localStorage.getItem("alw:voice-manifest-meta"),
-      hasVoiceCache: (await caches.keys()).includes("alw-voice-v1"),
-    }));
-    expect(afterUnpair).toEqual({
-      token: null,
-      meta: null,
-      hasVoiceCache: false,
-    });
-
-    // Manual form pairing on /pair also works
-    await page.getByTestId("pair-token-input").fill(VALID_TOKEN);
-    await page.getByTestId("pair-submit-button").click();
-    await expect(page.getByTestId("pair-status")).toHaveText("Paired");
-    await page.getByTestId("pair-unpair-button").click();
-    await expect(page.getByTestId("pair-status")).toHaveText("Not paired");
-
-    await page.getByTestId("pair-home-button").click();
-    await page.getByRole("button", { name: "Nursery Rhymes" }).click();
-    await expect(page.getByRole("main", { name: "Nursery Rhymes" })).toHaveAttribute(
-      "data-fixture-audio",
-      "true",
-    );
+    expect(consoleErrors).toEqual([]);
   });
 
-  test("sends device token, hydrates signed manifest URLs, and supports Range 206 requests for rhymes.mp3", async ({
+  test("legacy /pair and /#pair=<token> normalize cleanly to home and never block audio", async ({
     page,
   }) => {
-    const audioBytes = makeSampleAudioBuffer();
-    const receivedTokens: string[] = [];
-    const consoleErrors: string[] = [];
+    await installVoicePackMocks(page);
 
-    page.on("console", (msg) => {
-      if (msg.type() === "error") consoleErrors.push(msg.text());
+    await page.goto("/pair#pair=legacy-token-value");
+    await expect(page.getByRole("main", { name: "Aru Valley" })).toBeVisible();
+    await expect.poll(() =>
+      page.evaluate(() => ({
+        pathname: window.location.pathname,
+        hash: window.location.hash,
+        storedToken: window.localStorage.getItem("alw:device-token"),
+      })),
+    ).toEqual({
+      pathname: "/",
+      hash: "",
+      storedToken: null,
     });
 
-    await page.addInitScript(() => {
-      window.localStorage.setItem("alw:device-token", "e2e-test-device-token");
-    });
-
-    await installVoicePackMocks(page, audioBytes, receivedTokens);
-
-    await page.goto("/place/nursery-rhymes");
+    await page.getByRole("button", { name: "Nursery Rhymes" }).click();
     const main = page.getByRole("main", { name: "Nursery Rhymes" });
-    await expect(main).toBeVisible();
+    await expect(main).toHaveAttribute("data-voice-status", "ready");
     await expect(main).toHaveAttribute("data-fixture-audio", "false");
-    expect(receivedTokens).toEqual([VALID_TOKEN]);
+  });
 
-    // Verify signed URL from manifest supports byte-range 206 responses
-    const rangeResult = await page.evaluate(async () => {
-      const manifestRes = await fetch("/api/voice-pack/manifest", {
-        headers: { "X-ALW-Device-Token": "e2e-test-device-token" },
-      });
-      const manifest = (await manifestRes.json()) as {
-        rhymesSprite: { url: string };
-      };
-      const rangeRes = await fetch(manifest.rhymesSprite.url, {
-        headers: { Range: "bytes=0-1023" },
-      });
-      const buf = new Uint8Array(await rangeRes.arrayBuffer());
-      return {
-        manifestStatus: manifestRes.status,
-        rangeStatus: rangeRes.status,
-        contentRange: rangeRes.headers.get("content-range"),
-        acceptRanges: rangeRes.headers.get("accept-ranges"),
-        byteLength: buf.byteLength,
-        firstByte: buf[0],
-        lastByte: buf[buf.byteLength - 1],
-      };
+  test("manifest fetch failure shows visible retry state, blocks silent rhymes, and recovers on retry", async ({
+    page,
+  }) => {
+    let shouldFail = true;
+    await installVoicePackMocks(page, {
+      failManifest: () =>
+        shouldFail
+          ? {
+              status: 503,
+              body: JSON.stringify({ error: "Service Unavailable" }),
+            }
+          : null,
     });
 
-    expect(rangeResult).toEqual({
-      manifestStatus: 200,
-      rangeStatus: 206,
-      contentRange: `bytes 0-1023/${SAMPLE_AUDIO_LEN}`,
-      acceptRanges: "bytes",
-      byteLength: 1024,
-      firstByte: 0,
-      lastByte: 1023 % 251,
-    });
-    expect(consoleErrors).toEqual([]);
+    await page.goto("/");
+    await expect(page.getByTestId("home-voice-retry-banner")).toBeVisible();
+
+    await page.getByRole("button", { name: "Nursery Rhymes" }).click();
+    const main = page.getByRole("main", { name: "Nursery Rhymes" });
+    await expect(main).toHaveAttribute("data-voice-status", "error");
+    await expect(page.getByTestId("voice-retry-banner")).toBeVisible();
+
+    // Tapping Twinkle while manifest failed never plays silently
+    await page.getByTestId("rhyme-btn-twinkle").click();
+    await expect(main).toHaveAttribute("data-active-rhyme", "");
+
+    // Service recovers -> tapping Retry loads manoj-v1 signed URLs cleanly
+    shouldFail = false;
+    await page.getByTestId("voice-retry-button").click();
+    await expect(main).toHaveAttribute("data-voice-status", "ready");
+    await expect(main).toHaveAttribute("data-fixture-audio", "false");
+    await expect(page.getByTestId("voice-retry-banner")).toHaveCount(0);
+
+    await page.getByTestId("rhyme-btn-twinkle").click();
+    await expect(main).toHaveAttribute("data-active-rhyme", "twinkle");
   });
 });

@@ -137,6 +137,7 @@ export function SleepyStarsPlace({
 
     const countWord = COUNT_WORDS[nextCount - 1] ?? String(nextCount);
     const countClipUrl = pack.countClipUrls?.[nextCount];
+    const colorClipUrl = pack.colorClipUrls?.[colorName];
     if (nextCount >= pack.stars.length) {
       // Voice only — softTone() explicitly removed in Muse spec
       void audio.playQueue([
@@ -149,6 +150,7 @@ export function SleepyStarsPlace({
         {
           key: `color-${colorName}`,
           voiceText: colorName,
+          ...(colorClipUrl !== undefined ? { voiceClipUrl: colorClipUrl } : {}),
           volume: SLEEPY_STARS_VOLUME,
         },
         {
@@ -179,6 +181,7 @@ export function SleepyStarsPlace({
         {
           key: `color-${colorName}`,
           voiceText: colorName,
+          ...(colorClipUrl !== undefined ? { voiceClipUrl: colorClipUrl } : {}),
           volume: SLEEPY_STARS_VOLUME,
         },
       ]);
@@ -211,10 +214,12 @@ export function SleepyStarsPlace({
   };
 
   const handleFriendTap = (friend: "owl" | "bear" | "cat") => {
+    const friendClipUrl = pack.friendClipUrls?.[friend];
     void audio.playQueue([
       {
         key: friend,
         voiceText: friend,
+        ...(friendClipUrl !== undefined ? { voiceClipUrl: friendClipUrl } : {}),
         volume: SLEEPY_STARS_VOLUME,
       },
       {

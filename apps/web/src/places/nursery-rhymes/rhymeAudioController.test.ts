@@ -90,19 +90,23 @@ describe("RhymeAudioController contracts", () => {
     expect(stopGlobalAudio).toHaveBeenCalledTimes(1);
     expect(ctrl.getSongVolume()).toBe(1);
 
-    // First tap: head (dur 0.73 -> restore at 880ms)
+    // First tap: head -> restore at (head.dur + 0.15)s
+    const headMs = Math.round((RHYME_NAME_CLIPS.head.dur + 0.15) * 1000);
+    const eyesMs = Math.round((RHYME_NAME_CLIPS.eyes.dur + 0.15) * 1000);
+    const noseMs = Math.round((RHYME_NAME_CLIPS.nose.dur + 0.15) * 1000);
     ctrl.playName("head");
     expect(ctrl.getSongVolume()).toBeCloseTo(0.35, 5);
     expect(ctrl.isSongPausedForTap()).toBe(false);
 
-    // Second tap before timer finishes overrides first tap (eyes: dur 2.00 -> 2150ms)
-    vi.advanceTimersByTime(500);
+    // Second tap before timer finishes overrides first tap
+    const halfHead = Math.floor(headMs / 2);
+    vi.advanceTimersByTime(halfHead);
     ctrl.playName("eyes");
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(Math.floor(eyesMs / 2));
     // Still ducked because latest tap (eyes) has not ended
     expect(ctrl.getSongVolume()).toBeCloseTo(0.35, 5);
 
-    vi.advanceTimersByTime(1650);
+    vi.advanceTimersByTime(eyesMs);
     expect(ctrl.getSongVolume()).toBe(1);
     expect(ctrl.getActiveTapMode()).toBe("none");
 
@@ -110,7 +114,7 @@ describe("RhymeAudioController contracts", () => {
     expect(ctrl.toggleSofter()).toBe(true);
     ctrl.playName("nose");
     expect(ctrl.getSongVolume()).toBeCloseTo(0.75 * 0.35, 5);
-    vi.advanceTimersByTime(1490);
+    vi.advanceTimersByTime(noseMs + 50);
     expect(ctrl.getSongVolume()).toBeCloseTo(0.75, 5);
   });
 
@@ -123,16 +127,17 @@ describe("RhymeAudioController contracts", () => {
       stopGlobalAudio: vi.fn(),
     });
 
+    const mary = RHYME_SPRITE_SEGMENTS.find((s) => s.id === "mary")!;
     ctrl.playRhyme("mary");
-    spy.setTime(195);
+    spy.setTime(mary.start + 5);
     ctrl.sequencedNameAnimal("lamb", "sheep");
 
     expect(ctrl.isSongPausedForTap()).toBe(true);
     expect(spy.calls.some((c) => c.fn === "pauseSong")).toBe(true);
     expect(spy.calls.some((c) => c.fn === "playAnimalRecording")).toBe(false);
 
-    // After lamb dur (1.66s) + 0.22s = 1880ms: name pauses, sheep recording starts alone
-    vi.advanceTimersByTime(1880);
+    // After lamb.dur + 0.22s: name pauses, sheep recording starts alone
+    vi.advanceTimersByTime(Math.round((RHYME_NAME_CLIPS.lamb.dur + 0.22) * 1000) + 10);
     expect(spy.calls.some((c) => c.fn === "playAnimalRecording" && c.arg === "sheep")).toBe(true);
     expect(ctrl.isSongPausedForTap()).toBe(true);
 
@@ -155,8 +160,8 @@ describe("RhymeAudioController contracts", () => {
     ctrl.sequencedNameAnimal("cow", "cow");
     expect(ctrl.isSongPausedForTap()).toBe(true);
 
-    // cow dur (0.75s) + 0.22s = 970ms
-    vi.advanceTimersByTime(970);
+    // cow.dur + 0.22s
+    vi.advanceTimersByTime(Math.round((RHYME_NAME_CLIPS.cow.dur + 0.22) * 1000) + 10);
     expect(ctrl.isSongPausedForTap()).toBe(false);
     expect(spy.calls.some((c) => c.fn === "resumeSong")).toBe(true);
   });
@@ -183,11 +188,11 @@ describe("RhymeAudioController contracts", () => {
     expect(ctrl.isPlaying()).toBe(false);
     expect(ctrl.getSongVolume()).toBe(1);
 
-    // Complete Mode 3 normally (johnny dur 0.94 + 0.22 = 1160ms)
+    // Complete Mode 3 normally (johnny.dur + 0.22s)
     ctrl.playRhyme("johnny");
     ctrl.sequencedName("johnny");
     expect(ctrl.isSongPausedForTap()).toBe(true);
-    vi.advanceTimersByTime(1160);
+    vi.advanceTimersByTime(Math.round((RHYME_NAME_CLIPS.johnny.dur + 0.22) * 1000) + 10);
     expect(ctrl.isSongPausedForTap()).toBe(false);
   });
 
@@ -210,14 +215,15 @@ describe("RhymeAudioController contracts", () => {
     expect(spy.calls.some((c) => c.fn === "playNameClip")).toBe(false);
 
     soundOn = true;
-    ctrl.playRhyme("jackjill"); // start 31.55, dur 11.48
-    spy.setTime(31.55 + 5.74);
+    const jackjill = RHYME_SPRITE_SEGMENTS.find((s) => s.id === "jackjill")!;
+    ctrl.playRhyme("jackjill");
+    spy.setTime(jackjill.start + jackjill.dur / 2);
     ctrl.toggleRhyme("jackjill");
     expect(ctrl.isPlaying()).toBe(false);
     expect(ctrl.progress()).toBeCloseTo(0.5, 2);
 
     ctrl.playRhyme("jackjill");
-    spy.setTime(31.55 + 11.48 - 0.04);
+    spy.setTime(jackjill.start + jackjill.dur - 0.04);
     vi.advanceTimersByTime(200);
     expect(ctrl.isPlaying()).toBe(false);
     expect(ctrl.progress()).toBe(1);
@@ -233,15 +239,17 @@ describe("RhymeAudioController contracts", () => {
     });
     expect(ctrl.isUsingFixtureFallback()).toBe(true);
 
-    ctrl.playRhyme("jackjill"); // dur 11.48s
-    nowMs = 6740;
+    const jackjill = RHYME_SPRITE_SEGMENTS.find((s) => s.id === "jackjill")!;
+    const johnnyMs = Math.round((RHYME_NAME_CLIPS.johnny.dur + 0.22) * 1000) + 10;
+    ctrl.playRhyme("jackjill");
+    nowMs = 1000 + (jackjill.dur * 1000) / 2;
     expect(ctrl.progress()).toBeCloseTo(0.5, 2);
 
     // Pause during Mode 3 freezes progress
     ctrl.sequencedName("johnny");
-    nowMs = 7900;
+    nowMs += johnnyMs;
     expect(ctrl.progress()).toBeCloseTo(0.5, 2);
-    vi.advanceTimersByTime(1160);
+    vi.advanceTimersByTime(johnnyMs);
     expect(ctrl.isSongPausedForTap()).toBe(false);
   });
 });
