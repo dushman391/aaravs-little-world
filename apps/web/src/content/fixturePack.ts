@@ -1,10 +1,14 @@
 import {
   CONTENT_PACK_SCHEMA_VERSION,
+  READ_WORDS_ITEMS,
+  READ_WORD_REUSABLE_P1_KEYS,
   RHYME_NAME_CLIPS,
   RHYME_SPRITE_SEGMENTS,
+  SIMPLE_LINES_STEPS,
   VOICE_PACK_MANIFEST_PATH,
   VOICE_PACK_OBJECT_KEYS,
   VOICE_PACK_P1_CLIP_KEYS,
+  WRITE_LETTERS_ITEMS,
   validateVoicePackManifest,
   type ContentPack,
   type ContentPackLoader,
@@ -614,6 +618,17 @@ export const LOCAL_FIXTURE_PACK: ContentPack = {
       soundId: "sparkle",
     },
   },
+  linesPatterns: {
+    steps: SIMPLE_LINES_STEPS,
+    allDonePraiseText: "Nice tracing! All done!",
+    traceCheers: ["Nice tracing!", "Great tracing! Well done!", "You traced it! Lovely work!"],
+  },
+  writeLetters: {
+    letters: WRITE_LETTERS_ITEMS,
+  },
+  readWords: {
+    words: READ_WORDS_ITEMS,
+  },
 };
 
 export const localFixturePackLoader: ContentPackLoader = {
@@ -697,6 +712,45 @@ export function applyVoicePackManifest(
       }))
     : base.memoryMatch.themes;
 
+  const extUrls = voicePack.extClipUrls ?? {};
+  const linesClipUrls: Record<string, string> = { ...extUrls };
+  const linesCheerUrls: Record<string, string> = {};
+  if (p1Urls?.welldone) linesCheerUrls["welldone"] = p1Urls.welldone;
+  if (p1Urls?.["cheer-greatjob"]) linesCheerUrls["greatjob"] = p1Urls["cheer-greatjob"];
+  if (p1Urls?.yay) linesCheerUrls["yay"] = p1Urls.yay;
+  if (p1Urls?.["cheer-hooray"]) linesCheerUrls["hooray"] = p1Urls["cheer-hooray"];
+
+  const writeAnimalClipUrls: Record<string, string> = {};
+  if (p1Urls) {
+    for (const item of base.writeLetters.letters) {
+      const cardUrl = p1Urls[`card-${item.animalKey}`];
+      if (cardUrl) writeAnimalClipUrls[item.animalKey] = cardUrl;
+    }
+  }
+
+  const readWordClipUrls: Record<string, string> = {};
+  for (const word of base.readWords.words) {
+    const extKey = `read-say-${word.word.toLowerCase()}`;
+    if (extUrls[extKey]) {
+      readWordClipUrls[word.word] = extUrls[extKey]!;
+    } else if (p1Urls) {
+      const p1Key = READ_WORD_REUSABLE_P1_KEYS[word.word];
+      const url = p1Key ? p1Urls[p1Key] : undefined;
+      if (url) readWordClipUrls[word.word] = url;
+    }
+  }
+  const readPhonemeClipUrls: Record<string, string> = {};
+  for (const [k, v] of Object.entries(extUrls)) {
+    if (k.startsWith("snd-")) {
+      readPhonemeClipUrls[k.slice(4)] = v;
+    }
+  }
+  const readCheerUrls: Record<string, string> = {};
+  if (extUrls["read-welldone"]) readCheerUrls["welldone"] = extUrls["read-welldone"];
+  else if (p1Urls?.welldone) readCheerUrls["welldone"] = p1Urls.welldone;
+  if (extUrls["read-goodjob"]) readCheerUrls["goodjob"] = extUrls["read-goodjob"];
+  else if (p1Urls?.["cheer-greatjob"]) readCheerUrls["goodjob"] = p1Urls["cheer-greatjob"];
+
   return {
     ...base,
     voicePack,
@@ -736,6 +790,30 @@ export function applyVoicePackManifest(
       completeCue: p1Urls?.welldone
         ? { ...base.memoryMatch.completeCue, voiceClipUrl: p1Urls.welldone }
         : base.memoryMatch.completeCue,
+    },
+    linesPatterns: {
+      ...base.linesPatterns,
+      ...(Object.keys(linesClipUrls).length > 0 ? { clipUrls: linesClipUrls } : {}),
+      ...(Object.keys(linesCheerUrls).length > 0 ? { cheerClipUrls: linesCheerUrls } : {}),
+    },
+    writeLetters: {
+      ...base.writeLetters,
+      ...(Object.keys(extUrls).length > 0 ? { clipUrls: extUrls } : {}),
+      ...(Object.keys(writeAnimalClipUrls).length > 0
+        ? { animalClipUrls: writeAnimalClipUrls }
+        : {}),
+      ...(Object.keys(linesCheerUrls).length > 0 ? { cheerClipUrls: linesCheerUrls } : {}),
+    },
+    readWords: {
+      ...base.readWords,
+      ...(Object.keys(extUrls).length > 0 ? { clipUrls: extUrls } : {}),
+      ...(Object.keys(readWordClipUrls).length > 0
+        ? { wordClipUrls: readWordClipUrls }
+        : {}),
+      ...(Object.keys(readPhonemeClipUrls).length > 0
+        ? { phonemeClipUrls: readPhonemeClipUrls }
+        : {}),
+      ...(Object.keys(readCheerUrls).length > 0 ? { cheerClipUrls: readCheerUrls } : {}),
     },
   };
 }

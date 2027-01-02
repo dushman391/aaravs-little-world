@@ -209,6 +209,20 @@ export function PlaceIcon({ placeId }: PlaceIconProps) {
         </svg>
       );
 
+    case "lines-patterns":
+      return (
+        <svg viewBox="0 0 84 84" className="place-svg" aria-hidden="true">
+          <path d="M16 56L28 32L40 56L52 32L66 56" fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth="10" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M16 56L28 32L40 56L52 32L66 56" fill="none" stroke="#fffdf6" strokeWidth="4.4" strokeDasharray="1 8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M16 56L28 32L40 56" fill="none" stroke="url(#hw-gold)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+          <circle cx="16" cy="56" r="7" fill="url(#hw-cream)" />
+          <circle cx="16" cy="56" r="4" fill="url(#hw-coral)" />
+          <circle cx="40" cy="56" r="6.5" fill="url(#hw-gold)" stroke="#fff" strokeWidth="2.4" />
+          <circle cx="66" cy="56" r="7" fill="url(#hw-cream)" />
+          <circle cx="66" cy="56" r="4" fill="url(#hw-blue)" />
+        </svg>
+      );
+
     case "read-words":
       return (
         <svg viewBox="0 0 84 84" className="place-svg" aria-hidden="true">

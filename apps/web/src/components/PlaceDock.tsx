@@ -10,16 +10,17 @@ interface MedallionPalette {
 }
 
 const MEDALLION_META: Record<PlaceId, MedallionPalette> = {
-  "nursery-rhymes": { bg: "#EC5D46", shade: "#B93D29", landscape: [0.16, 0.28], portrait: [0.27, 0.16] },
-  "go-fishing":     { bg: "#1CA898", shade: "#11756A", landscape: [0.21, 0.72], portrait: [0.73, 0.21] },
-  "school-day":     { bg: "#FFE066", shade: "#D4A322", landscape: [0.35, 0.23], portrait: [0.26, 0.34] },
-  "memory-match":   { bg: "#228FE0", shade: "#1662A3", landscape: [0.50, 0.48], portrait: [0.74, 0.39] },
-  "spinning-globe": { bg: "#FFE066", shade: "#D4A322", landscape: [0.65, 0.23], portrait: [0.27, 0.52] },
-  "sleepy-stars":   { bg: "#2B3654", shade: "#1A2238", landscape: [0.84, 0.28], portrait: [0.73, 0.57] },
-  "write-letters":  { bg: "#FFE066", shade: "#D4A322", landscape: [0.36, 0.77], portrait: [0.26, 0.70] },
-  "sink-or-float":  { bg: "#228FE0", shade: "#1662A3", landscape: [0.54, 0.78], portrait: [0.74, 0.75] },
-  "picture-puzzle": { bg: "#1CA898", shade: "#11756A", landscape: [0.71, 0.73], portrait: [0.28, 0.87] },
-  "read-words":     { bg: "#EC5D46", shade: "#B93D29", landscape: [0.85, 0.64], portrait: [0.73, 0.89] },
+  "nursery-rhymes": { bg: "#EC5D46", shade: "#B93D29", landscape: [0.14, 0.24], portrait: [0.25, 0.11] },
+  "go-fishing":     { bg: "#1CA898", shade: "#11756A", landscape: [0.14, 0.79], portrait: [0.75, 0.13] },
+  "school-day":     { bg: "#FFE066", shade: "#D4A322", landscape: [0.37, 0.19], portrait: [0.25, 0.27] },
+  "memory-match":   { bg: "#228FE0", shade: "#1662A3", landscape: [0.50, 0.48], portrait: [0.75, 0.29] },
+  "spinning-globe": { bg: "#FFE066", shade: "#D4A322", landscape: [0.63, 0.19], portrait: [0.25, 0.43] },
+  "sleepy-stars":   { bg: "#2B3654", shade: "#1A2238", landscape: [0.86, 0.24], portrait: [0.75, 0.45] },
+  "lines-patterns": { bg: "#57B84B", shade: "#36852C", landscape: [0.22, 0.50], portrait: [0.25, 0.59] },
+  "write-letters":  { bg: "#FFE066", shade: "#D4A322", landscape: [0.38, 0.80], portrait: [0.75, 0.61] },
+  "sink-or-float":  { bg: "#228FE0", shade: "#1662A3", landscape: [0.62, 0.80], portrait: [0.25, 0.75] },
+  "picture-puzzle": { bg: "#1CA898", shade: "#11756A", landscape: [0.86, 0.79], portrait: [0.75, 0.77] },
+  "read-words":     { bg: "#EC5D46", shade: "#B93D29", landscape: [0.78, 0.50], portrait: [0.50, 0.90] },
 };
 
 const LAUNCH_DELAY_MS = 190;
@@ -56,7 +57,7 @@ function prefersReducedMotion(): boolean {
 
 function computeRadius(w: number, h: number): number {
   if (h > w) {
-    return Math.max(40, Math.min(62, Math.min(w / 5.4, h / 11.4)));
+    return Math.max(38, Math.min(56, Math.min(w / 5.4, h / 13.4)));
   }
   return Math.max(36, Math.min(68, Math.min(w / 10.6, h / 7.1)));
 }

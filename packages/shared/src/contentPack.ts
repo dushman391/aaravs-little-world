@@ -1,3 +1,9 @@
+import type {
+  LinesPatternsPack,
+  ReadWordsPack,
+  WriteLettersPack,
+} from "./tracingWords.ts";
+
 export const CONTENT_PACK_SCHEMA_VERSION = 1 as const;
 
 export type SoundEffectId =
@@ -138,6 +144,8 @@ export interface VoicePackManifest {
   readonly p1ClipKeys?: Readonly<Record<string, string>>;
   /** Optional map of logical P1 clip ID -> signed R2 URL. */
   readonly p1ClipUrls?: Readonly<Record<string, string>>;
+  /** Optional map of logical extension clip ID (tracing/write/read) -> signed R2 URL. */
+  readonly extClipUrls?: Readonly<Record<string, string>>;
 }
 
 export interface NurseryRhymesPack {
@@ -328,6 +336,9 @@ export interface ContentPack {
     readonly completeCue: VoiceAndSoundCue;
     readonly cheerClipUrls?: Readonly<Record<string, string>>;
   };
+  readonly linesPatterns: LinesPatternsPack;
+  readonly writeLetters: WriteLettersPack;
+  readonly readWords: ReadWordsPack;
 }
 
 export interface ContentPackValidationResult {
@@ -435,6 +446,17 @@ export function validateVoicePackManifest(
       for (const [k, v] of Object.entries(m.p1ClipUrls as Record<string, unknown>)) {
         if (!isSafeOptionalUrl(v) || v === undefined) {
           errors.push(`p1ClipUrls.${k} must be an http(s) URL`);
+        }
+      }
+    }
+  }
+  if (m.extClipUrls !== undefined) {
+    if (!m.extClipUrls || typeof m.extClipUrls !== "object") {
+      errors.push("extClipUrls must be a record of URLs");
+    } else {
+      for (const [k, v] of Object.entries(m.extClipUrls as Record<string, unknown>)) {
+        if (!isSafeOptionalUrl(v) || v === undefined) {
+          errors.push(`extClipUrls.${k} must be an http(s) URL`);
         }
       }
     }

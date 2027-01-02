@@ -1,0 +1,883 @@
+/* Shared styles for Lines & Patterns (simple), Write Letters, and Read Words */
+
+.tracing-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tracing-spark {
+  position: absolute;
+  pointer-events: none;
+  z-index: 30;
+  will-change: transform, opacity;
+}
+
+.tracing-confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 25;
+}
+
+.tracing-voice-pill {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 35;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 460px);
+  padding: 6px 10px 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.94);
+  color: #1c3d5a;
+  border: 2px solid rgba(28, 61, 90, 0.14);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  font-family: "Fredoka", "SF Pro Rounded", ui-rounded, sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.tracing-voice-pill__btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 11px;
+  background: #228fe0;
+  color: #fff;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tracing-voice-pill__btn:active {
+  transform: scale(0.95);
+}
+
+/* ---------- LINES & PATTERNS (simple, full-screen board) ---------- */
+.lines-scene {
+  position: relative;
+  width: 100dvw;
+  height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(180deg, #cdeff7 0%, #fff6dc 55%, #d9f0e4 100%);
+  touch-action: none;
+}
+
+.lines-board {
+  position: relative;
+  width: min(100%, 150dvh);
+  aspect-ratio: 3 / 2;
+  border-radius: 0;
+  box-shadow: none;
+  background: rgba(255, 253, 246, 0.92);
+  touch-action: none;
+  transition: box-shadow 0.35s ease;
+}
+
+.lines-board.done {
+  box-shadow: 0 0 0 6px #ffc93c, inset 0 0 42px rgba(255, 201, 60, 0.65);
+}
+
+.lines-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+.lines-guide-soft {
+  fill: none;
+  stroke: #e3ede4;
+  stroke-width: 7.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lines-guide-dots {
+  fill: none;
+  stroke: #a9c6b8;
+  stroke-width: 2.8;
+  stroke-dasharray: 0.1 6.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lines-connect-dash {
+  fill: none;
+  stroke: #c9dcd2;
+  stroke-width: 2.6;
+  stroke-dasharray: 0.1 6.4;
+  stroke-linecap: round;
+  opacity: 0.65;
+}
+
+.lines-painted {
+  fill: none;
+  stroke: var(--lines-color, #e4573d);
+  stroke-width: 5.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+
+.trace-dot {
+  fill: #b9cfc2;
+  transition: fill 0.15s ease;
+}
+
+.trace-dot.lit {
+  fill: var(--lines-color, var(--write-color, #e4573d));
+}
+
+.write-trail {
+  fill: none;
+  stroke: var(--write-color, var(--lines-color, #e4573d));
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.82;
+}
+
+.lines-scene .write-trail {
+  stroke: var(--lines-color, #e4573d);
+  stroke-width: 3.8;
+  opacity: 0.9;
+}
+
+.demo-trail {
+  fill: none;
+  stroke: #f2c14e;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.demo-dot {
+  fill: #ffc93c;
+  stroke: #fff;
+  stroke-width: 1.2;
+  filter: drop-shadow(0 0 2.5px rgba(242, 193, 78, 0.95));
+  pointer-events: none;
+}
+
+.trace-start-ring {
+  fill: none;
+  stroke: #57b84b;
+  stroke-width: 1.7;
+  stroke-dasharray: 3.4 2.6;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: traceRingSpin 7s linear infinite;
+}
+
+.trace-partner-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: tracePartnerPulse 1.5s ease-in-out infinite;
+}
+
+.lines-progress {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 253, 246, 0.55);
+  pointer-events: none;
+  z-index: 10;
+}
+
+.lines-progress-dot {
+  width: 7.5px;
+  height: 7.5px;
+  border-radius: 50%;
+  background: rgba(55, 66, 60, 0.24);
+  transition: transform 0.25s ease, background-color 0.25s ease;
+}
+
+.lines-progress-dot.done {
+  background: #ffc93c;
+}
+
+.lines-progress-dot.now {
+  transform: scale(1.4);
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--lines-color, #e4573d);
+}
+
+.lines-controls {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.lines-ctrl-btn,
+.write-ctrl-btn,
+.read-ctrl-btn {
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c3d5a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 5px 0 rgba(55, 66, 60, 0.14), 0 8px 18px rgba(55, 66, 60, 0.16);
+  transition: transform 0.14s ease;
+}
+
+.lines-ctrl-btn {
+  position: absolute;
+  width: 54px;
+  height: 54px;
+}
+
+.lines-ctrl-btn:active,
+.write-ctrl-btn:active,
+.read-ctrl-btn:active {
+  transform: scale(0.93);
+}
+
+.lines-ctrl-btn--prev {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lines-ctrl-btn--prev:active {
+  transform: translateY(-50%) scale(0.93);
+}
+
+.lines-ctrl-btn--next {
+  right: max(10px, env(safe-area-inset-right, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lines-ctrl-btn--next:active {
+  transform: translateY(-50%) scale(0.93);
+}
+
+.lines-ctrl-btn--home {
+  left: max(10px, env(safe-area-inset-left, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
+
+.lines-ctrl-btn--replay {
+  right: max(10px, env(safe-area-inset-right, 0px));
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- WRITE LETTERS (A-Z) ---------- */
+.write-scene {
+  position: relative;
+  width: 100dvw;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, #cdeff7 0%, #fff6dc 55%, #d9f0e4 100%);
+  touch-action: none;
+}
+
+.write-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 3.4px;
+  padding: 11.9px 64.6px 0 17px;
+  z-index: 6;
+}
+
+.write-progress-dot {
+  width: 9.3px;
+  height: 9.3px;
+  border-radius: 50%;
+  background: rgba(55, 66, 60, 0.2);
+  transition: transform 0.3s ease, background-color 0.3s ease;
+}
+
+.write-progress-dot.done {
+  background: #ffc93c;
+}
+
+.write-progress-dot.now {
+  transform: scale(1.55);
+  background: #fff;
+  box-shadow: 0 0 0 2.5px var(--write-color, #e4573d);
+}
+
+.write-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: min(4vw, 34px);
+  padding: 8.5px 17px 17px;
+}
+
+.write-board {
+  position: relative;
+  width: min(56vw, 70vh);
+  aspect-ratio: 1;
+  background: #fffdf6;
+  border-radius: 27.2px;
+  box-shadow: 0 6.8px 0 rgba(55, 66, 60, 0.14), inset 0 0 0 3.4px rgba(169, 113, 75, 0.16);
+  touch-action: none;
+  transition: box-shadow 0.4s ease;
+}
+
+.write-board.done {
+  box-shadow:
+    0 6.8px 0 rgba(55, 66, 60, 0.14),
+    inset 0 0 0 3.4px rgba(169, 113, 75, 0.16),
+    0 0 0 5.1px #ffc93c,
+    0 0 34px rgba(255, 201, 60, 0.75);
+}
+
+.write-guide-bg {
+  fill: none;
+  stroke: #e3ede4;
+  stroke-width: 7.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.write-start-dot {
+  fill: #57b84b;
+  stroke: #fff;
+  stroke-width: 1.1;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: writeStartPulse 1.5s ease-in-out infinite;
+}
+
+.write-letter-chip {
+  position: absolute;
+  top: 11.9px;
+  left: 11.9px;
+  width: 54.4px;
+  height: 54.4px;
+  border: 0;
+  border-radius: 17px;
+  background: var(--write-color, #e4573d);
+  color: #fff;
+  font-family: "Fredoka", "SF Pro Rounded", ui-rounded, sans-serif;
+  font-size: 32.3px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4.2px 0 rgba(55, 66, 60, 0.2);
+  z-index: 4;
+}
+
+.write-letter-chip:active {
+  transform: scale(0.94);
+}
+
+.write-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15.3px;
+}
+
+.write-animal-btn {
+  position: relative;
+  width: min(27vw, 34vh);
+  aspect-ratio: 1;
+  padding: 8%;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 68%, #dff0d2 0 58%, rgba(255, 255, 255, 0.65) 59%);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.3s ease;
+}
+
+.write-animal-btn.bounce {
+  animation: friendBounce 0.65s ease 2;
+}
+
+.write-animal-art {
+  width: 84%;
+  height: 84%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.write-animal-badge {
+  position: absolute;
+  right: 4%;
+  bottom: 4%;
+  width: 42.5px;
+  height: 42.5px;
+  border-radius: 50%;
+  background: var(--write-color, #e4573d);
+  color: #fff;
+  font-family: "Fredoka", "SF Pro Rounded", ui-rounded, sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(55, 66, 60, 0.18);
+}
+
+.write-controls {
+  display: flex;
+  align-items: center;
+  gap: 11.9px;
+}
+
+.write-ctrl-btn {
+  width: 56.1px;
+  height: 56.1px;
+}
+
+.write-home-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c3d5a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(55, 66, 60, 0.14);
+  z-index: 10;
+}
+
+/* ---------- READ WORDS (phonics slider) ---------- */
+.read-scene {
+  position: relative;
+  width: 100dvw;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-image:
+    radial-gradient(rgba(242, 139, 168, 0.2) 7px, transparent 7.5px),
+    radial-gradient(rgba(94, 177, 214, 0.2) 6px, transparent 6.5px),
+    linear-gradient(180deg, #fff8ea, #fff3dc 55%, #eaf6e3);
+  background-size: 92px 92px, 92px 92px, 100% 100%;
+  background-position: 0 0, 46px 46px, 0 0;
+  touch-action: none;
+}
+
+.read-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 13px 76px 2px 17px;
+  z-index: 5;
+}
+
+.read-progress-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(55, 66, 60, 0.2);
+}
+
+.read-progress-dot.done {
+  background: #ffc93c;
+}
+
+.read-progress-dot.now {
+  transform: scale(1.4);
+  background: #fff;
+  box-shadow: 0 0 0 2px #e4573d;
+}
+
+.read-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 16px;
+}
+
+.read-wordwrap {
+  width: min(780px, calc(100vw - 108px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.read-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+  margin-bottom: 8px;
+}
+
+.read-pic {
+  width: min(150px, 24vw, 24vh);
+  height: min(150px, 24vw, 24vh);
+  filter: drop-shadow(0 7px 0 rgba(55, 66, 60, 0.12));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.read-pic.happy {
+  animation: friendBounce 0.65s ease 2;
+}
+
+.read-speaker-btn {
+  width: 84px;
+  height: 84px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #e4573d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 0 rgba(55, 66, 60, 0.16);
+}
+
+.read-speaker-btn:active {
+  transform: scale(0.92);
+}
+
+.read-letters {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.read-letter {
+  flex: 1;
+  text-align: center;
+  font-family: "Fredoka", "SF Pro Rounded", ui-rounded, sans-serif;
+  font-weight: 700;
+  font-size: min(27vw, 32vh, 205px);
+  line-height: 1.02;
+  color: #c7ccd1;
+  /* Zero transition: colour change and phoneme start happen on the exact same frame */
+  transition: none;
+}
+
+.read-letters.long .read-letter {
+  font-size: min(18.5vw, 29vh, 175px);
+}
+
+.read-letters.xlong .read-letter {
+  font-size: min(15.5vw, 26vh, 150px);
+}
+
+.read-letter.on {
+  color: var(--rd-tint, #2b2b2b);
+}
+
+.read-letter.pop {
+  animation: rdPop 0.5s ease;
+}
+
+.read-slider {
+  position: relative;
+  width: 100%;
+  height: 128px;
+  margin-top: 1vh;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.read-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 16px;
+  border-radius: 999px;
+  background: #e7dfce;
+  box-shadow: inset 0 2px 5px rgba(55, 66, 60, 0.16);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.read-track-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f6b93b, #e07856);
+  border-radius: 999px;
+}
+
+.read-dot {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid #c9bfa4;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.read-dot.on {
+  background: #ffc93c;
+  border-color: #e8930c;
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.read-dot.now {
+  transform: translate(-50%, -50%) scale(1.5);
+  box-shadow: 0 0 0 9px rgba(255, 201, 60, 0.35);
+}
+
+.read-dot.pulse {
+  animation: rdDotPulse 0.45s ease-out;
+}
+
+.read-handle {
+  position: absolute;
+  top: 50%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #e4573d;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 7px 0 #b23a24, 0 12px 22px rgba(55, 66, 60, 0.22);
+  pointer-events: none;
+}
+
+.read-handle.settled {
+  transform: translate(-50%, -50%) scale(1.08);
+  box-shadow:
+    0 7px 0 #b23a24,
+    0 12px 22px rgba(55, 66, 60, 0.22),
+    0 0 0 12px rgba(255, 201, 60, 0.45);
+}
+
+.read-handle.clickpulse {
+  animation: rdHandleClick 0.32s ease-out;
+}
+
+.read-handle.wiggle {
+  animation: rdWiggle 1.8s ease-in-out infinite;
+}
+
+.read-handle.done {
+  background: #57b84b;
+  box-shadow: 0 7px 0 #3e8a34, 0 12px 22px rgba(55, 66, 60, 0.22);
+}
+
+.read-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px 13px;
+  z-index: 6;
+}
+
+.read-ctrl-btn {
+  width: 56.1px;
+  height: 56.1px;
+}
+
+.read-home-btn {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(12px, env(safe-area-inset-right, 0px));
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #1c3d5a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(55, 66, 60, 0.14);
+  z-index: 10;
+}
+
+.read-splash {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  cursor: pointer;
+  background-image:
+    radial-gradient(rgba(242, 139, 168, 0.2) 7px, transparent 7.5px),
+    radial-gradient(rgba(94, 177, 214, 0.2) 6px, transparent 6.5px),
+    linear-gradient(180deg, #fff8ea, #fff3dc 55%, #eaf6e3);
+  background-size: 92px 92px, 92px 92px, 100% 100%;
+  background-position: 0 0, 46px 46px, 0 0;
+}
+
+.read-splash-pic {
+  width: min(240px, 42vw, 38vh);
+  height: min(240px, 42vw, 38vh);
+  animation: friendBounce 0.7s ease 3;
+}
+
+.read-splash-text {
+  font-family: "Fredoka", "SF Pro Rounded", ui-rounded, sans-serif;
+  font-weight: 800;
+  font-size: min(16vw, 15vh, 120px);
+  color: #e4573d;
+  text-shadow: 0 7px 0 rgba(246, 185, 59, 0.55);
+}
+
+/* ---------- ANIMATIONS ---------- */
+@keyframes traceRingSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tracePartnerPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16); }
+}
+
+@keyframes writeStartPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+}
+
+@keyframes friendBounce {
+  0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+  35% { transform: translateY(-17px) rotate(-5deg) scale(1); }
+  70% { transform: translateY(0) rotate(0deg) scale(1.06); }
+}
+
+@keyframes rdPop {
+  0% { transform: scale(1); text-shadow: none; }
+  35% { transform: scale(1.22); text-shadow: 0 0 30px rgba(246, 185, 59, 0.9); }
+  100% { transform: scale(1); text-shadow: none; }
+}
+
+@keyframes rdDotPulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 201, 60, 0.55); }
+  100% { box-shadow: 0 0 0 26px rgba(255, 201, 60, 0); }
+}
+
+@keyframes rdHandleClick {
+  0% { transform: translate(-50%, -50%) scale(1.16); }
+  100% { transform: translate(-50%, -50%) scale(1.08); }
+}
+
+@keyframes rdWiggle {
+  0%, 100% { box-shadow: 0 7px 0 #b23a24, 0 12px 22px rgba(55, 66, 60, 0.22), 0 0 0 0 rgba(255, 201, 60, 0.5); }
+  50% { box-shadow: 0 7px 0 #b23a24, 0 12px 22px rgba(55, 66, 60, 0.22), 0 0 0 18px rgba(255, 201, 60, 0); }
+}
+
+/* ---------- RESPONSIVE ---------- */
+@media (max-width: 640px) {
+  .lines-ctrl-btn {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+@media (orientation: portrait) {
+  .lines-progress {
+    top: 64px;
+  }
+  .write-main {
+    flex-direction: column;
+  }
+  .write-board {
+    width: min(88vw, 54vh);
+  }
+  .write-side {
+    flex-direction: row;
+  }
+  .write-animal-btn {
+    width: min(34vw, 20vh);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .read-progress {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0;
+  }
+  .read-pic {
+    width: min(110px, 22vh);
+    height: min(110px, 22vh);
+  }
+  .read-speaker-btn {
+    width: 64px;
+    height: 64px;
+  }
+  .read-slider {
+    height: 104px;
+  }
+  .read-handle {
+    width: 80px;
+    height: 80px;
+  }
+  .read-controls {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 8px;
+    padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace-start-ring,
+  .trace-partner-pulse,
+  .write-start-dot,
+  .write-animal-btn.bounce,
+  .read-pic.happy,
+  .read-letter.pop,
+  .read-dot.pulse,
+  .read-handle.clickpulse,
+  .read-handle.wiggle,
+  .read-splash-pic {
+    animation: none;
+  }
+}

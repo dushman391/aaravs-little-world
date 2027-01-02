@@ -1,5 +1,7 @@
 export {
+  ALL_PLACES,
   APP_NAME,
+  LINES_PATTERNS_PLACE,
   PLAYABLE_PLACE_IDS,
   TOP_10_PLACES,
   isPlayablePlace,
@@ -56,3 +58,23 @@ export {
   type VoicePackManifest,
   type VoiceSpriteRef,
 } from "./contentPack.ts";
+export {
+  NO_REAL_SOUND_ANIMALS,
+  READ_WORDS_ITEMS,
+  READ_WORDS_PHONEME_IDS,
+  READ_WORD_REUSABLE_P1_KEYS,
+  SIMPLE_LINES_STEPS,
+  VOICE_PACK_EXT_CLIP_KEYS,
+  VOICE_PACK_EXT_PREFIX,
+  WRITE_LETTERS_ITEMS,
+  WRITE_TILE_COLORS,
+  type LinesPatternStep,
+  type LinesPatternsPack,
+  type LinesStepId,
+  type LinesStepKind,
+  type ReadWordItem,
+  type ReadWordPhoneme,
+  type ReadWordsPack,
+  type WriteLetterItem,
+  type WriteLettersPack,
+} from "./tracingWords.ts";
