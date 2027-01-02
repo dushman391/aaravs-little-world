@@ -293,9 +293,9 @@ export const RHYME_NAME_CLIPS: Readonly<Record<RhymeNameClipId, AudioSpriteSegme
   horse: { start: 264.82, dur: 0.32 },
   macdonald: { start: 265.64, dur: 0.85 },
   johnny: { start: 266.99, dur: 0.38 },
-  papa: { start: 267.87, dur: 0.64 },
+  papa: { start: 268.13, dur: 0.38 },
   sugar: { start: 269.01, dur: 0.39 },
-  yum: { start: 269.9, dur: 0.56 },
+  yum: { start: 270.12, dur: 0.34 },
   cat: { start: 270.96, dur: 0.3 },
   rain: { start: 271.76, dur: 0.6 },
 } as const;
