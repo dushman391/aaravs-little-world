@@ -35,7 +35,8 @@ describe("Nursery Rhymes content-pack schema & voice manifest", () => {
     expect(RHYME_NAME_CLIPS.nose).toEqual({ start: 256.81, dur: 0.42 });
     expect(RHYME_NAME_CLIPS.lamb).toEqual({ start: 258.6, dur: 0.48 });
     expect(RHYME_NAME_CLIPS.macdonald).toEqual({ start: 265.64, dur: 0.85 });
-    expect(RHYME_NAME_CLIPS.yum).toEqual({ start: 269.9, dur: 0.56 });
+    expect(RHYME_NAME_CLIPS.papa).toEqual({ start: 268.13, dur: 0.38 });
+    expect(RHYME_NAME_CLIPS.yum).toEqual({ start: 270.12, dur: 0.34 });
     expect(RHYME_NAME_CLIPS.cat).toEqual({ start: 270.96, dur: 0.3 });
     expect(RHYME_NAME_CLIPS.rain).toEqual({ start: 271.76, dur: 0.6 });
   });

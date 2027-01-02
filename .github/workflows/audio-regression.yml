@@ -1,0 +1,216 @@
+name: Audio Regression
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "packages/shared/src/contentPack.ts"
+      - "packages/shared/src/index.ts"
+      - "workers/api/src/voicePack.ts"
+      - "workers/api/src/index.ts"
+      - "apps/web/src/content/**"
+      - "apps/web/src/places/nursery-rhymes/rhymeAudioController.ts"
+      - "scripts/audio/**"
+      - ".github/workflows/audio-regression.yml"
+  schedule:
+    # Nightly against production at 11:00 UTC (03:00 PST / 04:00 PDT)
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Verification mode (full or smoke)"
+        type: choice
+        options: [full, smoke]
+        default: full
+      manifest_url:
+        description: "Voice pack manifest URL"
+        type: string
+        default: "https://aaravs-little-world.aaravs-little-world.workers.dev/api/voice-pack/manifest"
+      force_refresh:
+        description: "Bypass cached audio downloads"
+        type: boolean
+        default: false
+
+concurrency:
+  group: audio-regression-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  classify:
+    name: Audio Trigger Mode
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+      manifest_url: ${{ steps.mode.outputs.manifest_url }}
+      force_refresh: ${{ steps.mode.outputs.force_refresh }}
+      reason: ${{ steps.mode.outputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: mode
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_MANIFEST_URL: ${{ inputs.manifest_url }}
+          INPUT_FORCE_REFRESH: ${{ inputs.force_refresh }}
+        run: |
+          DEFAULT_URL="https://aaravs-little-world.aaravs-little-world.workers.dev/api/voice-pack/manifest"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "mode=${INPUT_MODE:-full}" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=${INPUT_MANIFEST_URL:-$DEFAULT_URL}" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=${INPUT_FORCE_REFRESH:-false}" >> "$GITHUB_OUTPUT"
+            echo "reason=manual workflow_dispatch" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=nightly schedule against production" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=push to main touching voice-pack paths" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # pull_request classification (fetch-depth: 0 provides full history)
+          CHANGED=$(git diff --name-only "origin/$BASE_REF...HEAD")
+          echo "Changed files:"
+          echo "$CHANGED"
+
+          if [ -z "$CHANGED" ]; then
+            echo "mode=smoke" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=empty diff fallback smoke check" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          FULL_MATCH=false
+          DOCS_ONLY=true
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              packages/shared/src/contentPack.ts|\
+              packages/shared/src/index.ts|\
+              workers/api/src/voicePack.ts|\
+              workers/api/src/index.ts|\
+              apps/web/src/content/*|\
+              apps/web/src/places/nursery-rhymes/rhymeAudioController.ts|\
+              scripts/audio/*|\
+              .github/workflows/audio-regression.yml)
+                FULL_MATCH=true
+                DOCS_ONLY=false
+                ;;
+              *.md|docs/*)
+                ;;
+              *)
+                DOCS_ONLY=false
+                ;;
+            esac
+          done <<< "$CHANGED"
+
+          if [ "$FULL_MATCH" = "true" ]; then
+            echo "mode=full" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=PR changes voice-pack code, manifest, offsets, or audio suite" >> "$GITHUB_OUTPUT"
+          elif [ "$DOCS_ONLY" = "true" ]; then
+            echo "mode=skip" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=docs-only PR (explicit skip)" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=smoke" >> "$GITHUB_OUTPUT"
+            echo "manifest_url=$DEFAULT_URL" >> "$GITHUB_OUTPUT"
+            echo "force_refresh=false" >> "$GITHUB_OUTPUT"
+            echo "reason=ordinary PR fast smoke (manifest shape + twinkle/head/num-1)" >> "$GITHUB_OUTPUT"
+          fi
+
+  audio-skipped:
+    name: Audio Regression (Skipped)
+    needs: classify
+    if: needs.classify.outputs.mode == 'skip'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report explicit skip
+        run: |
+          MSG="Audio regression skipped: ${{ needs.classify.outputs.reason }}"
+          echo "$MSG"
+          echo "### $MSG" >> "$GITHUB_STEP_SUMMARY"
+
+  audio-unit-tests:
+    name: Audio Verifier Unit Tests
+    needs: classify
+    if: needs.classify.outputs.mode == 'full'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Run Python audio verifier unit tests
+        run: python3 -m unittest discover -s scripts/audio -v
+
+  audio-pack-check:
+    name: Audio Pack Check (${{ needs.classify.outputs.mode }})
+    needs: classify
+    if: needs.classify.outputs.mode == 'full' || needs.classify.outputs.mode == 'smoke'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Restore audio download cache
+        if: needs.classify.outputs.force_refresh != 'true'
+        uses: actions/cache@v4
+        with:
+          path: .audio-cache
+          key: audio-pack-${{ runner.os }}-${{ hashFiles('packages/shared/src/contentPack.ts') }}
+          restore-keys: |
+            audio-pack-${{ runner.os }}-
+      - name: Export voice-pack contract from @alw/shared
+        run: node --experimental-strip-types scripts/audio/export_contract.mjs > /tmp/voice-contract.json
+      - name: Run automated audio regression verifier
+        env:
+          MODE: ${{ needs.classify.outputs.mode }}
+          MANIFEST_URL: ${{ needs.classify.outputs.manifest_url }}
+          FORCE_REFRESH: ${{ needs.classify.outputs.force_refresh }}
+        run: |
+          ARGS=(
+            --contract /tmp/voice-contract.json
+            --manifest-url "$MANIFEST_URL"
+            --mode "$MODE"
+            --cache-dir .audio-cache
+            --workers 8
+            --step-summary
+          )
+          if [ "$FORCE_REFRESH" = "true" ]; then
+            ARGS+=(--no-cache)
+          fi
+          python3 scripts/audio/verify_audio_pack.py "${ARGS[@]}"
