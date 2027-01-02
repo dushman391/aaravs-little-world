@@ -32,6 +32,7 @@ export {
   VOICE_PACK_OBJECT_KEYS,
   VOICE_PACK_OBJECT_PATH_PREFIX,
   VOICE_PACK_P1_CLIP_KEYS,
+  VOICE_PACK_VERSION_PREFIX,
   validateAudioSpriteSegmentMap,
   validateNurseryRhymesPack,
   validateVoicePackManifest,

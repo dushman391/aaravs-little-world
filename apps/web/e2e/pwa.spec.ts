@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
+import { installVoicePackMocks } from "./voicePackMock.ts";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, "../dist");
@@ -51,6 +52,7 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
       }
     });
 
+    await installVoicePackMocks(page);
     await page.goto("/");
     await expect(page).toHaveTitle("Aru Valley");
     await expect(page.getByRole("heading", { level: 1, name: "Aru Valley" })).toBeVisible();
@@ -106,6 +108,7 @@ test.describe("PWA shell, offline reload, and between-session update", () => {
     context,
     page,
   }) => {
+    await installVoicePackMocks(page);
     await page.goto("/");
     await expect(page).toHaveTitle("Aru Valley");
     await expect(page.getByRole("heading", { level: 1, name: "Aru Valley" })).toBeVisible();

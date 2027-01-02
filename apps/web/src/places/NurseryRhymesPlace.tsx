@@ -16,6 +16,9 @@ interface NurseryRhymesPlaceProps {
   readonly pack: NurseryRhymesPack;
   readonly audio: AudioSequencer;
   readonly events: LocalEventBuffer;
+  readonly voiceStatus?: "loading" | "ready" | "error";
+  readonly voiceError?: string | null;
+  readonly onRetryVoice?: () => void;
   readonly onGoHome: () => void;
 }
 
@@ -38,6 +41,9 @@ export function NurseryRhymesPlace({
   pack,
   audio,
   events,
+  voiceStatus = "ready",
+  voiceError = null,
+  onRetryVoice,
   onGoHome,
 }: NurseryRhymesPlaceProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -205,6 +211,10 @@ export function NurseryRhymesPlace({
 
   const handlePickRhyme = useCallback(
     (id: RhymeId) => {
+      if (voiceStatus !== "ready") {
+        // Never fall back to silent virtual rhymes when voice failed or is still loading.
+        return;
+      }
       events.record({ type: "attempt", placeId: "nursery-rhymes", skillId: `pick:${id}` });
       if (controller.getCurrentId() === id) {
         // Re-tap playing rhyme = stop and freeze at finalP
@@ -220,7 +230,7 @@ export function NurseryRhymesPlace({
         controller.playRhyme(id);
       }
     },
-    [controller, events],
+    [controller, events, voiceStatus],
   );
 
   const handleToggleVolume = useCallback(() => {
@@ -244,6 +254,7 @@ export function NurseryRhymesPlace({
       data-scene-rhyme={sceneId}
       data-active-rhyme={playingId ?? ""}
       data-softer={String(softer)}
+      data-voice-status={voiceStatus}
       data-fixture-audio={String(controller.isUsingFixtureFallback())}
     >
       <button
@@ -314,6 +325,29 @@ export function NurseryRhymesPlace({
           />
         ))}
       </div>
+
+      {voiceStatus === "error" && (
+        <div
+          className="rhyme-voice-error"
+          role="alert"
+          data-testid="voice-retry-banner"
+        >
+          <p className="rhyme-voice-error__title">Voice couldn&apos;t load</p>
+          {voiceError && (
+            <p className="rhyme-voice-error__detail">{voiceError}</p>
+          )}
+          {onRetryVoice && (
+            <button
+              type="button"
+              className="rhyme-voice-error__btn"
+              data-testid="voice-retry-button"
+              onClick={onRetryVoice}
+            >
+              Retry
+            </button>
+          )}
+        </div>
+      )}
 
       <nav className="rhyme-bar" aria-label="Choose a nursery rhyme">
         {pack.rhymes.map((rhyme) => {

@@ -11,33 +11,33 @@ import {
 } from "./index.ts";
 
 describe("Nursery Rhymes content-pack schema & voice manifest", () => {
-  it("matches exact sprite offsets for all 12 rhymes from port spec part 1", () => {
+  it("matches exact measured sprite offsets for all 12 Manoj v1 rhymes", () => {
     expect(RHYME_SPRITE_SEGMENTS).toHaveLength(12);
     expect(RHYME_SPRITE_SEGMENTS.map((r) => [r.id, r.start, r.dur])).toEqual([
-      ["twinkle", 0.0, 16.68],
-      ["humpty", 17.58, 13.08],
-      ["jackjill", 31.55, 11.48],
-      ["buckle", 43.93, 13.68],
-      ["spider", 58.51, 16.93],
-      ["teddy", 76.76, 24.55],
-      ["bus", 102.21, 42.0],
-      ["headshoulders", 145.11, 29.0],
-      ["mary", 188.79, 45.05],
-      ["macdonald", 234.74, 90.96],
-      ["johnny", 345.12, 36.1],
-      ["rain", 390.54, 17.75],
+      ["twinkle", 0.0, 11.89],
+      ["humpty", 12.39, 8.65],
+      ["jackjill", 21.54, 7.94],
+      ["buckle", 29.98, 12.37],
+      ["spider", 42.84, 12.45],
+      ["teddy", 55.8, 19.86],
+      ["bus", 76.15, 34.62],
+      ["headshoulders", 111.27, 13.01],
+      ["mary", 124.78, 27.6],
+      ["macdonald", 152.88, 68.76],
+      ["johnny", 222.14, 17.99],
+      ["rain", 240.63, 8.94],
     ]);
   });
 
-  it("contains all 24 name clip sprite offsets from port spec part 1", () => {
+  it("contains all 24 Manoj v1 name clip sprite offsets", () => {
     expect(Object.keys(RHYME_NAME_CLIPS)).toHaveLength(24);
-    expect(RHYME_NAME_CLIPS.head).toEqual({ start: 175.01, dur: 0.73 });
-    expect(RHYME_NAME_CLIPS.nose).toEqual({ start: 186.2, dur: 1.34 });
-    expect(RHYME_NAME_CLIPS.lamb).toEqual({ start: 328.42, dur: 1.66 });
-    expect(RHYME_NAME_CLIPS.macdonald).toEqual({ start: 341.99, dur: 1.48 });
-    expect(RHYME_NAME_CLIPS.yum).toEqual({ start: 386.73, dur: 1.74 });
-    expect(RHYME_NAME_CLIPS.cat).toEqual({ start: 409.19, dur: 0.53 });
-    expect(RHYME_NAME_CLIPS.rain).toEqual({ start: 410.32, dur: 0.75 });
+    expect(RHYME_NAME_CLIPS.head).toEqual({ start: 250.07, dur: 0.38 });
+    expect(RHYME_NAME_CLIPS.nose).toEqual({ start: 256.81, dur: 0.42 });
+    expect(RHYME_NAME_CLIPS.lamb).toEqual({ start: 258.6, dur: 0.48 });
+    expect(RHYME_NAME_CLIPS.macdonald).toEqual({ start: 265.64, dur: 0.85 });
+    expect(RHYME_NAME_CLIPS.yum).toEqual({ start: 269.9, dur: 0.56 });
+    expect(RHYME_NAME_CLIPS.cat).toEqual({ start: 270.96, dur: 0.3 });
+    expect(RHYME_NAME_CLIPS.rain).toEqual({ start: 271.76, dur: 0.6 });
   });
 
   it("validates canonical voice pack manifests and rejects unsafe keys or URLs", () => {
@@ -94,19 +94,24 @@ describe("Nursery Rhymes content-pack schema & voice manifest", () => {
     expect(missing.ok).toBe(false);
   });
 
-  it("exports the exact 17 allowlisted R2 voice pack object keys and validates animal clip maps", () => {
-    expect(Object.keys(VOICE_PACK_P1_CLIP_KEYS)).toHaveLength(15);
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toHaveLength(17);
-    expect(new Set(VOICE_PACK_ALLOWED_OBJECT_KEYS).size).toBe(17);
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/rhymes.mp3");
+  it("exports the exact 65 allowlisted R2 voice pack object keys (manoj-v1 + animals SFX) and validates animal clip maps", () => {
+    expect(Object.keys(VOICE_PACK_P1_CLIP_KEYS)).toHaveLength(63);
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toHaveLength(65);
+    expect(new Set(VOICE_PACK_ALLOWED_OBJECT_KEYS).size).toBe(65);
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/rhymes.mp3");
     expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/sfx/animals.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/num-1.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/num-10.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/goodnight.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/shh.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/byebye.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/welldone.mp3");
-    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/p1/yay.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/num-1.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/num-10.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/goodnight.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/shh.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/byebye.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/welldone.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/yay.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/color-yellow.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/cheer-greatjob.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/cheer-hooray.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/card-elephant.mp3");
+    expect(VOICE_PACK_ALLOWED_OBJECT_KEYS).toContain("assets/voice/manoj-v1/p1/card-lemonade.mp3");
 
     expect(
       validateAudioSpriteSegmentMap({

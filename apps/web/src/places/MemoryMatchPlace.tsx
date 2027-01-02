@@ -345,9 +345,10 @@ export function MemoryMatchPlace({
           const cheerIdx = Math.floor(Math.random() * CHEER_LINES.length);
           const cheerText = CHEER_LINES[cheerIdx] ?? pack.matchCue.voiceText;
           const cheerClipUrl =
-            cheerText === pack.matchCue.voiceText
+            pack.cheerClipUrls?.[cheerText] ??
+            (cheerText === pack.matchCue.voiceText
               ? pack.matchCue.voiceClipUrl
-              : undefined;
+              : undefined);
           void audio.playQueue([
             {
               key: item.id,

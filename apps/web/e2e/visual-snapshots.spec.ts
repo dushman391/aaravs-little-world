@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { installVoicePackMocks } from "./voicePackMock.ts";
 
 const SNAPSHOT_DIR = path.resolve(process.cwd(), "test-results/snapshots");
 
@@ -27,6 +28,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     });
 
     await page.setViewportSize({ width: 1024, height: 768 });
+    await installVoicePackMocks(page);
     await page.goto("/");
     await expect(
       page.getByRole("main", { name: "Aru Valley" }),
@@ -140,6 +142,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     });
     try {
       const portraitPage = await portraitCtx.newPage();
+      await installVoicePackMocks(portraitPage);
       await portraitPage.goto("/");
       await expect(portraitPage.locator(".place-tile")).toHaveCount(10);
       await portraitPage.waitForTimeout(1300);
@@ -173,6 +176,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
     });
     try {
       const landscapePage = await landscapeCtx.newPage();
+      await installVoicePackMocks(landscapePage);
       await landscapePage.goto("/");
       await expect(landscapePage.locator(".place-tile")).toHaveCount(10);
       await landscapePage.waitForTimeout(1300);
@@ -204,6 +208,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
   test("Go Fishing: captures visual snapshot and matches exact CSS layers, animations, and timing", async ({
     page,
   }, testInfo) => {
+    await installVoicePackMocks(page);
     await page.goto("/place/go-fishing");
     const scene = page.getByRole("main", { name: "Go Fishing" });
     await expect(scene).toBeVisible();
@@ -272,6 +277,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
   test("Memory Match: captures peek & face-down snapshots and matches exact flip curve, layout, and colors", async ({
     page,
   }, testInfo) => {
+    await installVoicePackMocks(page);
     await page.goto("/place/memory-match");
     const scene = page.getByRole("main", { name: "Memory Match" });
     await expect(scene).toBeVisible();
@@ -332,6 +338,7 @@ test.describe("Visual snapshots & Muse motion-spec contract per place", () => {
   test("Sleepy Stars: captures visual snapshot and matches exact sky layers, drift/breathe/twinkle timings, and bloom transition", async ({
     page,
   }, testInfo) => {
+    await installVoicePackMocks(page);
     await page.goto("/place/sleepy-stars");
     const scene = page.getByRole("main", { name: "Sleepy Stars" });
     await expect(scene).toBeVisible();

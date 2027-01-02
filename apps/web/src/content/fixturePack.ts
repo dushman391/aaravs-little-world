@@ -2,7 +2,6 @@ import {
   CONTENT_PACK_SCHEMA_VERSION,
   RHYME_NAME_CLIPS,
   RHYME_SPRITE_SEGMENTS,
-  VOICE_PACK_DEVICE_TOKEN_HEADER,
   VOICE_PACK_MANIFEST_PATH,
   VOICE_PACK_OBJECT_KEYS,
   VOICE_PACK_P1_CLIP_KEYS,
@@ -13,7 +12,6 @@ import {
 } from "@alw/shared";
 
 import {
-  clearVoicePackCache,
   isServiceWorkerControlled,
   loadOfflineVoicePackManifest,
   readCachedVoicePathSet,
@@ -29,8 +27,6 @@ import {
  */
 export const P1_VOICE_CLIP_KEYS: Readonly<Record<string, string>> =
   VOICE_PACK_P1_CLIP_KEYS;
-
-export const DEVICE_TOKEN_STORAGE_KEY = "alw:device-token";
 
 export const FIXTURE_VOICE_PACK_MANIFEST: VoicePackManifest = {
   rhymesSprite: {
@@ -642,6 +638,10 @@ export function applyVoicePackManifest(
   const voicePack = manifest as VoicePackManifest;
   const p1Urls = voicePack.p1ClipUrls;
   const countClipUrls: Record<number, string> = {};
+  const colorClipUrls: Record<string, string> = {};
+  const friendClipUrls: Partial<Record<"owl" | "bear" | "cat", string>> = {};
+  const cheerClipUrls: Record<string, string> = {};
+
   if (p1Urls) {
     for (let i = 1; i <= 10; i += 1) {
       const url = p1Urls[`num-${i}`];
@@ -649,12 +649,54 @@ export function applyVoicePackManifest(
         countClipUrls[i] = url;
       }
     }
+    for (const color of [
+      "yellow",
+      "white",
+      "pink",
+      "blue",
+      "purple",
+      "green",
+      "orange",
+    ] as const) {
+      const url = p1Urls[`color-${color}`];
+      if (url) {
+        colorClipUrls[color] = url;
+      }
+    }
+    for (const friend of ["owl", "bear", "cat"] as const) {
+      const url = p1Urls[`card-${friend}`];
+      if (url) {
+        friendClipUrls[friend] = url;
+      }
+    }
+    if (p1Urls.yay) cheerClipUrls["Yay!"] = p1Urls.yay;
+    if (p1Urls["cheer-greatjob"]) {
+      cheerClipUrls["Great job!"] = p1Urls["cheer-greatjob"];
+    }
+    if (p1Urls["cheer-hooray"]) {
+      cheerClipUrls["Hooray!"] = p1Urls["cheer-hooray"];
+    }
   }
   const hasCountClips = Object.keys(countClipUrls).length > 0;
+  const hasColorClips = Object.keys(colorClipUrls).length > 0;
+  const hasFriendClips = Object.keys(friendClipUrls).length > 0;
+  const hasCheerClips = Object.keys(cheerClipUrls).length > 0;
   const baseShhCue = base.sleepyStars.shhCue ?? {
     voiceText: "Shh.",
     soundId: "lullaby" as const,
   };
+  const hydratedThemes = p1Urls
+    ? base.memoryMatch.themes.map((theme) => ({
+        ...theme,
+        pairs: theme.pairs.map((card) => {
+          const cardUrl = p1Urls[`card-${card.id}`];
+          return cardUrl
+            ? { ...card, cue: { ...card.cue, voiceClipUrl: cardUrl } }
+            : card;
+        }),
+      }))
+    : base.memoryMatch.themes;
+
   return {
     ...base,
     voicePack,
@@ -671,6 +713,8 @@ export function applyVoicePackManifest(
         ? { ...baseShhCue, voiceClipUrl: p1Urls.shh }
         : baseShhCue,
       ...(hasCountClips ? { countClipUrls } : {}),
+      ...(hasColorClips ? { colorClipUrls } : {}),
+      ...(hasFriendClips ? { friendClipUrls } : {}),
     },
     goFishing: {
       ...base.goFishing,
@@ -684,6 +728,8 @@ export function applyVoicePackManifest(
     },
     memoryMatch: {
       ...base.memoryMatch,
+      themes: hydratedThemes,
+      ...(hasCheerClips ? { cheerClipUrls } : {}),
       matchCue: p1Urls?.yay
         ? { ...base.memoryMatch.matchCue, voiceClipUrl: p1Urls.yay }
         : base.memoryMatch.matchCue,
@@ -695,17 +741,6 @@ export function applyVoicePackManifest(
 }
 
 export interface VoiceManifestPackLoaderOptions {
-  /** Shared device token sent on manifest requests until P2 pairing ships. */
-  readonly deviceToken?: string;
-  /** Optional lazy token reader evaluated at load time (e.g. from localStorage). */
-  readonly getDeviceToken?: () => string | undefined;
-  /** Custom header name (defaults to `X-ALW-Device-Token`). */
-  readonly deviceTokenHeader?: string;
-  /**
-   * When true, skip network fetch and return LOCAL_FIXTURE_PACK immediately if
-   * no device token is present (avoids noisy 401s in CI, previews, and fresh browsers).
-   */
-  readonly requireDeviceToken?: boolean;
   /** Enable Cache Storage hydration/offline fallback keyed by logical objectKey. */
   readonly enableOfflineCache?: boolean;
   /** Optional storage override for metadata persistence in tests. */
@@ -724,79 +759,44 @@ export type ManifestValidationResult =
       readonly reason: "unauthorized" | "unavailable" | "invalid" | "network";
     };
 
-export function readStoredDeviceToken(
-  storage?: Pick<Storage, "getItem"> | null,
-): string | undefined {
-  try {
-    const store =
-      storage !== undefined
-        ? storage
-        : typeof window !== "undefined"
-          ? window.localStorage
-          : null;
-    const raw = store?.getItem(DEVICE_TOKEN_STORAGE_KEY)?.trim();
-    return raw ? raw : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-export function writeStoredDeviceToken(
-  token: string,
-  storage?: Partial<Pick<Storage, "setItem">> | null,
-): boolean {
-  const trimmed = token.trim();
-  if (!trimmed) {
-    return false;
-  }
-  try {
-    const store =
-      storage !== undefined
-        ? storage
-        : typeof window !== "undefined"
-          ? window.localStorage
-          : null;
-    if (!store?.setItem) {
-      return false;
+export type LoadVoicePackResult =
+  | {
+      readonly ok: true;
+      readonly pack: ContentPack;
+      readonly manifest: VoicePackManifest;
+      readonly source: "network" | "cache";
     }
-    store.setItem(DEVICE_TOKEN_STORAGE_KEY, trimmed);
-    return true;
-  } catch {
-    return false;
-  }
-}
+  | {
+      readonly ok: false;
+      readonly status: number | null;
+      readonly reason: "unauthorized" | "unavailable" | "invalid" | "network";
+      readonly error: string;
+    };
 
-export function clearStoredDeviceToken(
-  storage?: Partial<Pick<Storage, "removeItem">> | null,
-): void {
-  try {
-    const store =
-      storage !== undefined
-        ? storage
-        : typeof window !== "undefined"
-          ? window.localStorage
-          : null;
-    store?.removeItem?.(DEVICE_TOKEN_STORAGE_KEY);
-  } catch {
-    // Ignore storage removal errors
+export function describeVoiceLoadError(
+  result: Exclude<ManifestValidationResult, { readonly ok: true }>,
+): string {
+  switch (result.reason) {
+    case "unauthorized":
+      return "Voice access was blocked. Try again.";
+    case "unavailable":
+      return result.status
+        ? `Voice service unavailable (HTTP ${result.status}).`
+        : "Voice service unavailable.";
+    case "invalid":
+      return "Voice audio list could not be loaded. Try again.";
+    case "network":
+      return "Could not reach the voice service. Check your connection and try again.";
   }
 }
 
 export async function fetchAndValidateVoiceManifest(
   manifestUrl: string,
-  token?: string,
   fetchImpl: typeof fetch = fetch,
-  deviceTokenHeader: string = VOICE_PACK_DEVICE_TOKEN_HEADER,
 ): Promise<ManifestValidationResult> {
   try {
-    const headers: Record<string, string> = {};
-    const trimmed = token?.trim();
-    if (trimmed) {
-      headers[deviceTokenHeader] = trimmed;
-    }
     const res = await fetchImpl(manifestUrl, {
       credentials: "same-origin",
-      ...(Object.keys(headers).length > 0 ? { headers } : {}),
     });
     if (res.status === 401 || res.status === 403) {
       return { ok: false, status: res.status, reason: "unauthorized" };
@@ -819,9 +819,71 @@ export async function fetchAndValidateVoiceManifest(
 }
 
 /**
- * Optional manifest-URL loader used when a signed R2 voice manifest endpoint is
- * configured. Falls back cleanly to LOCAL_FIXTURE_PACK when absent, unconfigured,
- * unauthorized, or offline without cached voice assets.
+ * Loads the signed voice pack manifest (or cached logical-key offline audio
+ * when the service worker controls the page) and returns an explicit status so
+ * the UI can show a visible retry state instead of failing silently.
+ */
+export async function loadVoicePackStatus(
+  manifestUrl: string = VOICE_PACK_MANIFEST_PATH,
+  fetchImpl: typeof fetch = fetch,
+  options: VoiceManifestPackLoaderOptions = {},
+): Promise<LoadVoicePackResult> {
+  const enableOfflineCache = options.enableOfflineCache ?? true;
+  const result = await fetchAndValidateVoiceManifest(manifestUrl, fetchImpl);
+
+  if (result.ok) {
+    let resolved = result.manifest;
+    if (enableOfflineCache) {
+      saveManifestMeta(result.manifest, options.storage);
+      if (isServiceWorkerControlled()) {
+        const cachedPaths = await readCachedVoicePathSet(options.cacheStorage);
+        resolved = resolveVoicePackWithCache(result.manifest, cachedPaths, true);
+      }
+      options.onManifestLoaded?.(result.manifest);
+    }
+    if (!resolved.rhymesSprite.url) {
+      return {
+        ok: false,
+        status: 200,
+        reason: "invalid",
+        error: "Voice audio URL is missing. Try again.",
+      };
+    }
+    return {
+      ok: true,
+      pack: applyVoicePackManifest(LOCAL_FIXTURE_PACK, resolved),
+      manifest: result.manifest,
+      source: "network",
+    };
+  }
+
+  if (enableOfflineCache) {
+    const cachedManifest = await loadOfflineVoicePackManifest({
+      storage: options.storage,
+      cacheStorage: options.cacheStorage,
+    });
+    if (cachedManifest?.rhymesSprite.url) {
+      return {
+        ok: true,
+        pack: applyVoicePackManifest(LOCAL_FIXTURE_PACK, cachedManifest),
+        manifest: cachedManifest,
+        source: "cache",
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    status: result.status,
+    reason: result.reason,
+    error: describeVoiceLoadError(result),
+  };
+}
+
+/**
+ * Manifest-URL loader returning hydrated ContentPack or LOCAL_FIXTURE_PACK when
+ * offline without cached voice assets. Prefer `loadVoicePackStatus` in UI code
+ * so failures render an explicit retry state instead of silent rhymes.
  */
 export function createVoiceManifestPackLoader(
   manifestUrl?: string,
@@ -833,65 +895,8 @@ export function createVoiceManifestPackLoader(
       if (!manifestUrl) {
         return LOCAL_FIXTURE_PACK;
       }
-      const token = (options.deviceToken ?? options.getDeviceToken?.())?.trim();
-      if (options.requireDeviceToken && !token) {
-        return LOCAL_FIXTURE_PACK;
-      }
-
-      const result = await fetchAndValidateVoiceManifest(
-        manifestUrl,
-        token,
-        fetchImpl,
-        options.deviceTokenHeader ?? VOICE_PACK_DEVICE_TOKEN_HEADER,
-      );
-
-      if (result.ok) {
-        let resolved = result.manifest;
-        if (options.enableOfflineCache) {
-          saveManifestMeta(result.manifest, options.storage);
-          if (isServiceWorkerControlled()) {
-            const cachedPaths = await readCachedVoicePathSet(
-              options.cacheStorage,
-            );
-            resolved = resolveVoicePackWithCache(
-              result.manifest,
-              cachedPaths,
-              true,
-            );
-          }
-          options.onManifestLoaded?.(result.manifest);
-        }
-        return applyVoicePackManifest(LOCAL_FIXTURE_PACK, resolved);
-      }
-
-      if (result.reason === "unauthorized") {
-        // Token revoked or rotated: wipe local voice cache and fail closed.
-        if (options.enableOfflineCache) {
-          if (!options.deviceToken) {
-            clearStoredDeviceToken(options.storage);
-          }
-          await clearVoicePackCache({
-            storage: options.storage,
-            cacheStorage: options.cacheStorage,
-          });
-        }
-        return LOCAL_FIXTURE_PACK;
-      }
-
-      if (
-        options.enableOfflineCache &&
-        (result.reason === "network" || result.reason === "unavailable")
-      ) {
-        const cachedManifest = await loadOfflineVoicePackManifest({
-          storage: options.storage,
-          cacheStorage: options.cacheStorage,
-        });
-        if (cachedManifest) {
-          return applyVoicePackManifest(LOCAL_FIXTURE_PACK, cachedManifest);
-        }
-      }
-
-      return LOCAL_FIXTURE_PACK;
+      const result = await loadVoicePackStatus(manifestUrl, fetchImpl, options);
+      return result.ok ? result.pack : LOCAL_FIXTURE_PACK;
     },
   };
 }
@@ -905,8 +910,6 @@ export function createDefaultPackLoader(
   >,
 ): ContentPackLoader {
   return createVoiceManifestPackLoader(VOICE_PACK_MANIFEST_PATH, fetchImpl, {
-    getDeviceToken: () => readStoredDeviceToken(storage),
-    requireDeviceToken: true,
     enableOfflineCache: options?.enableOfflineCache ?? true,
     ...(storage !== undefined ? { storage } : {}),
     ...(options?.cacheStorage !== undefined

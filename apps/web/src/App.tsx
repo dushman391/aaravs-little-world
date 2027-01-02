@@ -15,12 +15,9 @@ import { PlaceDock } from "./components/PlaceDock.tsx";
 import {
   LOCAL_FIXTURE_PACK,
   applyVoicePackManifest,
-  createDefaultPackLoader,
-  fetchAndValidateVoiceManifest,
-  readStoredDeviceToken,
+  loadVoicePackStatus,
 } from "./content/fixturePack.ts";
 import {
-  getVoiceCacheStatus,
   isServiceWorkerControlled,
   readCachedVoicePathSet,
   resolveVoicePackWithCache,
@@ -30,14 +27,6 @@ import {
   learningEvents as defaultLearningEvents,
   type LocalEventBuffer,
 } from "./events/eventBuffer.ts";
-import type { PairCacheState } from "./pairing/PairScreen.tsx";
-import {
-  describePairingError,
-  pairWithToken,
-  parsePairHash,
-  stripPairHashFromLocation,
-  unpairDevice,
-} from "./pairing/pairToken.ts";
 import { GoFishingPlace } from "./places/GoFishingPlace.tsx";
 import {
   registerServiceWorker,
@@ -59,26 +48,61 @@ const MemoryMatchPlace = lazy(() =>
     default: m.MemoryMatchPlace,
   })),
 );
-const PairScreen = lazy(() => import("./pairing/PairScreen.tsx"));
 
 const APP_VERSION =
   typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.0";
 
+export type VoiceLoadStatus = "loading" | "ready" | "error";
+
 type AppRoute =
   | { readonly kind: "home" }
-  | { readonly kind: "pair" }
   | { readonly kind: "place"; readonly placeId: PlaceId };
 
 function parseRouteFromPath(pathname: string): AppRoute {
-  if (/^\/pair\/?$/.test(pathname)) {
-    return { kind: "pair" };
-  }
   const match = /^\/place\/([a-z-]+)\/?$/.exec(pathname);
   const id = match?.[1];
   if (id && isPlayablePlace(id)) {
     return { kind: "place", placeId: id };
   }
   return { kind: "home" };
+}
+
+/**
+ * Interim public-voice decision (#24): legacy `/pair` and `/#pair=...` links
+ * are retired as no-ops so they never block audio or leave stale fragments in
+ * the URL bar. Proper parent auth returns in P2.
+ */
+function stripLegacyPairUrl(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  const { pathname, search, hash } = window.location;
+  let nextPath = pathname;
+  let changed = false;
+
+  if (/^\/pair\/?$/.test(pathname)) {
+    nextPath = "/";
+    changed = true;
+  }
+
+  let nextHash = hash;
+  if (hash && hash !== "#") {
+    const params = new URLSearchParams(hash.startsWith("#") ? hash.slice(1) : hash);
+    if (params.has("pair")) {
+      params.delete("pair");
+      const remaining = params.toString();
+      nextHash = remaining ? `#${remaining}` : "";
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${nextPath}${search}${nextHash}`,
+    );
+  }
 }
 
 export interface AppProps {
@@ -100,16 +124,8 @@ export function App({
   const [selectedPlaceholderId, setSelectedPlaceholderId] =
     useState<PlaceId | null>(null);
   const [pack, setPack] = useState<ContentPack>(LOCAL_FIXTURE_PACK);
-  const [isPaired, setIsPaired] = useState<boolean>(() =>
-    Boolean(readStoredDeviceToken()),
-  );
-  const [pairBusy, setPairBusy] = useState(false);
-  const [pairError, setPairError] = useState<string | null>(null);
-  const [pairCacheState, setPairCacheState] = useState<PairCacheState>({
-    cached: 0,
-    total: 0,
-    syncing: false,
-  });
+  const [voiceStatus, setVoiceStatus] = useState<VoiceLoadStatus>("loading");
+  const [voiceError, setVoiceError] = useState<string | null>(null);
   const [swStatus, setSwStatus] = useState<ServiceWorkerStatus>({
     registered: false,
     updateWaiting: false,
@@ -118,7 +134,8 @@ export function App({
   const sessionStartRef = useRef<number>(Date.now());
   const routeRef = useRef<AppRoute>(route);
   const syncAbortRef = useRef<AbortController | null>(null);
-  const pendingPairHashRef = useRef<string | null>(null);
+  const loadRequestIdRef = useRef<number>(0);
+  const mountedRef = useRef<boolean>(true);
   const pendingCachedManifestRef = useRef<VoicePackManifest | null>(null);
   routeRef.current = route;
 
@@ -132,7 +149,7 @@ export function App({
         return;
       }
       const cachedPaths = await readCachedVoicePathSet();
-      if (cachedPaths.size === 0) {
+      if (cachedPaths.size === 0 || !mountedRef.current) {
         return;
       }
       const resolved = resolveVoicePackWithCache(manifest, cachedPaths, true);
@@ -147,25 +164,13 @@ export function App({
       syncAbortRef.current?.abort();
       const controller = new AbortController();
       syncAbortRef.current = controller;
-      setPairCacheState((prev) => ({ ...prev, syncing: true }));
 
       void syncVoicePackCache(manifest, {
         signal: controller.signal,
-        onProgress: ({ cached, total }) => {
-          if (!controller.signal.aborted) {
-            setPairCacheState({ cached, total, syncing: true });
-          }
-        },
-      }).then((result) => {
-        if (controller.signal.aborted) {
-          return;
+      }).then(() => {
+        if (!controller.signal.aborted && mountedRef.current) {
+          void swapToCachedPackIfIdle(manifest);
         }
-        setPairCacheState({
-          cached: result.cached,
-          total: result.total,
-          syncing: false,
-        });
-        void swapToCachedPackIfIdle(manifest);
       });
     },
     [swapToCachedPackIfIdle],
@@ -178,153 +183,72 @@ export function App({
     }
   }, [swapToCachedPackIfIdle]);
 
-  const handlePairToken = useCallback(
-    async (candidateToken: string): Promise<boolean> => {
-      setPairBusy(true);
-      setPairError(null);
-      const result = await pairWithToken(candidateToken);
-      setPairBusy(false);
+  const loadVoicePack = useCallback(async () => {
+    const reqId = loadRequestIdRef.current + 1;
+    loadRequestIdRef.current = reqId;
+    setVoiceStatus("loading");
+    setVoiceError(null);
 
-      if (!result.ok) {
-        setPairError(describePairingError(result));
-        return false;
+    if (packLoader) {
+      try {
+        const loaded = await packLoader.loadPack();
+        if (mountedRef.current && loadRequestIdRef.current === reqId) {
+          setPack(loaded);
+          setVoiceStatus("ready");
+        }
+      } catch {
+        if (mountedRef.current && loadRequestIdRef.current === reqId) {
+          setVoiceStatus("error");
+          setVoiceError("Voice audio could not be loaded. Try again.");
+        }
       }
-
-      setIsPaired(true);
-      const cachedPaths = isServiceWorkerControlled()
-        ? await readCachedVoicePathSet()
-        : new Set<string>();
-      const resolved = resolveVoicePackWithCache(
-        result.manifest,
-        cachedPaths,
-        isServiceWorkerControlled(),
-      );
-      setPack(applyVoicePackManifest(LOCAL_FIXTURE_PACK, resolved));
-      warmVoiceCache(result.manifest);
-      return true;
-    },
-    [warmVoiceCache],
-  );
-
-  const handleUnpair = useCallback(async () => {
-    syncAbortRef.current?.abort();
-    syncAbortRef.current = null;
-    pendingCachedManifestRef.current = null;
-    audio.stopAll();
-    setPairBusy(true);
-    await unpairDevice();
-    setPairBusy(false);
-    setPairError(null);
-    setIsPaired(false);
-    setPairCacheState({ cached: 0, total: 0, syncing: false });
-    setPack(LOCAL_FIXTURE_PACK);
-  }, [audio]);
-
-  const handleRefreshCache = useCallback(async () => {
-    const token = readStoredDeviceToken();
-    if (!token) {
-      setIsPaired(false);
       return;
     }
-    setPairBusy(true);
-    setPairError(null);
-    const result = await fetchAndValidateVoiceManifest(
-      VOICE_PACK_MANIFEST_PATH,
-      token,
-    );
-    setPairBusy(false);
-    if (!result.ok) {
-      if (result.reason === "unauthorized") {
-        await handleUnpair();
-      }
-      setPairError(describePairingError(result));
+
+    const result = await loadVoicePackStatus(VOICE_PACK_MANIFEST_PATH, fetch, {
+      enableOfflineCache: true,
+      onManifestLoaded: (manifest) => {
+        if (mountedRef.current && loadRequestIdRef.current === reqId) {
+          warmVoiceCache(manifest);
+        }
+      },
+    });
+
+    if (!mountedRef.current || loadRequestIdRef.current !== reqId) {
       return;
     }
-    warmVoiceCache(result.manifest);
-  }, [handleUnpair, warmVoiceCache]);
+
+    if (result.ok) {
+      setPack(result.pack);
+      setVoiceStatus("ready");
+      setVoiceError(null);
+    } else {
+      setPack(LOCAL_FIXTURE_PACK);
+      setVoiceStatus("error");
+      setVoiceError(result.error);
+    }
+  }, [packLoader, warmVoiceCache]);
+
+  const handleRetryVoice = useCallback(() => {
+    void loadVoicePack();
+  }, [loadVoicePack]);
 
   useEffect(() => {
-    let active = true;
-
-    // Custom packLoader injected by tests bypasses default pairing/cache wiring.
-    if (packLoader) {
-      void packLoader.loadPack().then((loaded) => {
-        if (active) {
-          setPack(loaded);
-        }
-      });
-      return () => {
-        active = false;
-      };
-    }
-
-    const consumeHashIfPresent = (): string | null => {
-      if (typeof window === "undefined") {
-        return null;
-      }
-      const parsed = parsePairHash(window.location.hash);
-      if (parsed.hasPairParam) {
-        stripPairHashFromLocation();
-        if (parsed.token) {
-          pendingPairHashRef.current = parsed.token;
-        }
-      }
-      const captured = pendingPairHashRef.current;
-      pendingPairHashRef.current = null;
-      return captured;
-    };
-
-    const loadInitial = async () => {
-      const hashToken = consumeHashIfPresent();
-      if (hashToken) {
-        await handlePairToken(hashToken);
-        return;
-      }
-
-      const defaultLoader = createDefaultPackLoader(fetch, undefined, {
-        onManifestLoaded: (manifest) => {
-          if (active) {
-            warmVoiceCache(manifest);
-          }
-        },
-      });
-      const loaded = await defaultLoader.loadPack();
-      if (!active) {
-        return;
-      }
-      setPack(loaded);
-      const tokenPresent = Boolean(readStoredDeviceToken());
-      setIsPaired(tokenPresent);
-      if (tokenPresent) {
-        const status = await getVoiceCacheStatus();
-        if (active) {
-          setPairCacheState((prev) =>
-            prev.syncing ? prev : { ...status, syncing: false },
-          );
-        }
-      }
-    };
-
-    void loadInitial();
+    mountedRef.current = true;
+    stripLegacyPairUrl();
+    void loadVoicePack();
 
     const onHashChange = () => {
-      const parsed = parsePairHash(window.location.hash);
-      if (!parsed.hasPairParam) {
-        return;
-      }
-      stripPairHashFromLocation();
-      if (parsed.token) {
-        void handlePairToken(parsed.token);
-      }
+      stripLegacyPairUrl();
     };
-
     window.addEventListener("hashchange", onHashChange);
+
     return () => {
-      active = false;
+      mountedRef.current = false;
       window.removeEventListener("hashchange", onHashChange);
       syncAbortRef.current?.abort();
     };
-  }, [handlePairToken, packLoader, warmVoiceCache]);
+  }, [loadVoicePack]);
 
   useEffect(() => {
     const startTs = Date.now();
@@ -416,23 +340,6 @@ export function App({
     applyPendingCachedPack();
   }, [applyPendingCachedPack, audio]);
 
-  if (route.kind === "pair") {
-    return (
-      <Suspense fallback={<main className="pair-screen" aria-label="Device pairing" />}>
-        <PairScreen
-          paired={isPaired}
-          busy={pairBusy}
-          error={pairError}
-          cacheState={pairCacheState}
-          onPair={handlePairToken}
-          onUnpair={handleUnpair}
-          onRefreshCache={handleRefreshCache}
-          onGoHome={navigateHome}
-        />
-      </Suspense>
-    );
-  }
-
   if (route.kind === "place" && route.placeId === "nursery-rhymes") {
     return (
       <Suspense fallback={<main className="rhymes" aria-label="Nursery Rhymes" />}>
@@ -440,6 +347,9 @@ export function App({
           pack={pack.nurseryRhymes}
           audio={audio}
           events={events}
+          voiceStatus={voiceStatus}
+          voiceError={voiceError}
+          onRetryVoice={handleRetryVoice}
           onGoHome={navigateHome}
         />
       </Suspense>
@@ -489,6 +399,7 @@ export function App({
       data-app-version={APP_VERSION}
       data-sw-registered={String(swStatus.registered)}
       data-sw-update-waiting={String(swStatus.updateWaiting)}
+      data-voice-status={voiceStatus}
       aria-label={APP_NAME}
     >
       <header className="world-header">
@@ -502,6 +413,24 @@ export function App({
           onSelectPlace={navigateToPlace}
         />
       </section>
+
+      {voiceStatus === "error" && (
+        <div
+          className="voice-retry-pill"
+          role="alert"
+          data-testid="home-voice-retry-banner"
+        >
+          <span>{voiceError ?? "Voice couldn't load."}</span>
+          <button
+            type="button"
+            className="voice-retry-pill__btn"
+            data-testid="home-voice-retry-button"
+            onClick={handleRetryVoice}
+          >
+            Retry
+          </button>
+        </div>
+      )}
     </main>
   );
 }
